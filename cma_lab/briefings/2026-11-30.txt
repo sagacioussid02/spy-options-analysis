@@ -1,0 +1,306 @@
+===== basket run @ 2026-11-30 07:42:02 MST — basket: AAPL,JPM,XOM,MSFT,NVDA =====
+===== basket deadline: 10500s; per-step caps: token_refresh=60s engine=600s committee=1100s sweep=300s reflection=900s =====
+===== Robinhood token refresh started @ 2026-11-30 07:42:02 MST =====
+[refresh] failed: HTTP Error 401: Unauthorized
+===== Robinhood token refresh finished: FAILED (exit 1) =====
+
+--- AAPL ---
+===== AAPL engine started @ 2026-11-30 07:42:11 MST =====
+======================================================================
+SPY OPTIONS DECISION ENGINE
+Local Analysis | January 6, 2026
+======================================================================
+
+📊 Stage 1: Market Analysis
+----------------------------------------------------------------------
+✓ Market Snapshot report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/snapshot.json
+  (skipped: alignment is index-only, AAPL is not an index)
+
+✓ FinBert model loaded successfully
+  Analyzing direct FinBert sentiment for mentioned stocks...
+    Querying AAPL... ✓
+✓ News Sentiment report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/sentiment.json
+
+ERROR:utils.data_fetcher:Error fetching historical SPY data: 'NoneType' object is not subscriptable
+✓ SPY Momentum report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/momentum.json
+
+📊 Stage 1.6: Event-Driven Analysis
+----------------------------------------------------------------------
+
+📰 EVENT-DRIVEN ENGINE
+----------------------------------------------------------------------
+  (skipped: event impact weighting is index-only, AAPL is not an index)
+
+📊 Stage 1.5: Price Analysis
+----------------------------------------------------------------------
+✓ Price Analysis report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/price_analysis.json
+
+📊 Stage 2: Momentum Gate Check
+----------------------------------------------------------------------
+✅ MOMENTUM CONDITIONS MET - Proceeding to Stage 2
+
+📊 Stage 3: Options Analysis
+----------------------------------------------------------------------
+✓ Volatility Filter report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/volatility.json
+
+WARNING:utils.data_fetcher:Expiry 2026-01-09 not available for AAPL. Using nearest expiry.
+✓ Options What-If report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/options.json
+
+📊 Stage 4: Final Decision
+----------------------------------------------------------------------
+✓ Final Decision report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/final_decision.json
+
+======================================================================
+DECISION SUMMARY
+======================================================================
+Final Score: 99.2/100
+Decision: BUY SMALL
+Confidence: HIGH
+
+Reasoning:
+  • SPY momentum is bullish (EMA + VWAP aligned)
+  • Top holdings showing divergence
+  • News sentiment is strongly positive
+  • Volatility is elevated - consider smaller position
+
+All reports saved to /reports directory
+
+✓ Decision saved to database
+
+🎨 Updating dashboard...
+✓ Dashboard updated: /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/dashboard.html
+✓ Dashboard ready at: /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/dashboard.html
+
+===== AAPL engine finished: OK =====
+
+===== AAPL committee started @ 2026-11-30 08:14:30 MST =====
+
+=== committee debate deb_0990fcb361 ===
+
+--- BULL ---
+  session sesn_01BeyVuCP6WFe7S3PuAFYdfU — watch live: https://platform.claude.com/workspaces/default/sessions/sesn_01BeyVuCP6WFe7S3PuAFYdfU
+
+[session error] BetaManagedAgentsMCPAuthenticationFailedError(mcp_server_name='robinhood', message="MCP server 'robinhood' initialize failed: credential has been invalidated — re-authentication is required", retry_status=BetaManagedAgentsRetryStatusRetrying(type='retrying'), type='mcp_authentication_failed_error')
+
+[retry] stream dropped/stalled ([Errno 54] Connection reset by peer); attempt 1/2; giving up after 2 attempts
+  session sesn_01RpwwiS4NxReTR7PpTqA1in — watch live: https://platform.claude.com/workspaces/default/sessions/sesn_01RpwwiS4NxReTR7PpTqA1in
+
+[session error] BetaManagedAgentsMCPAuthenticationFailedError(mcp_server_name='robinhood', message="MCP server 'robinhood' initialize failed: credential has been invalidated — re-authentication is required", retry_status=BetaManagedAgentsRetryStatusRetrying(type='retrying'), type='mcp_authentication_failed_error')
+
+  · web_search…
+[refresh] failed: HTTP Error 401: Unauthorized
+Let me search for more recent price action and catalyst data for AAPL.
+  · web_search…
+
+  · web_search…
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_transports/default.py", line 127, in __iter__
+    for part in self._httpcore_stream:
+                ^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_sync/connection_pool.py", line 407, in __iter__
+    raise exc from None
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_sync/connection_pool.py", line 403, in __iter__
+    for part in self._stream:
+                ^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_sync/http11.py", line 342, in __iter__
+    raise exc
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_sync/http11.py", line 334, in __iter__
+    for chunk in self._connection._receive_response_body(**kwargs):
+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_sync/http11.py", line 203, in _receive_response_body
+    event = self._receive_event(timeout=timeout)
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_sync/http11.py", line 217, in _receive_event
+    data = self._network_stream.read(
+        self.READ_NUM_BYTES, timeout=timeout
+    )
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_backends/sync.py", line 126, in read
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.13/3.13.12_1/Frameworks/Python.framework/Versions/3.13/lib/python3.13/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_exceptions.py", line 14, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadError: [Errno 54] Connection reset by peer
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1161, in <module>
+    main()
+    ~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1157, in main
+    run_once()
+    ~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1041, in run_once
+    _, bull_captured = _run_session(
+                       ~~~~~~~~~~~~^
+        bull_id, env_id, vault_id, title=f"{debate_id}-bull", kickoff_text=bull_kickoff,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+                 "log_prediction": make_h_log_prediction("bull", debate_id)},
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        capture={"submit_case"})
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 922, in _run_session
+    raise last
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 912, in _run_session
+    return _run_session_once(*args, **kwargs)
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 949, in _run_session_once
+    for event in stream:
+                 ^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_streaming.py", line 71, in __iter__
+    for item in self._iterator:
+                ^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_streaming.py", line 84, in __stream__
+    for sse in iterator:
+               ^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_streaming.py", line 75, in _iter_events
+    yield from self._decoder.iter_bytes(self.response.iter_bytes())
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_streaming.py", line 392, in iter_bytes
+    for chunk in self._iter_chunks(iterator):
+                 ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_streaming.py", line 403, in _iter_chunks
+    for chunk in iterator:
+                 ^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_models.py", line 897, in iter_bytes
+    for raw_bytes in self.iter_raw():
+                     ~~~~~~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_models.py", line 951, in iter_raw
+    for raw_stream_bytes in self.stream:
+                            ^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_client.py", line 153, in __iter__
+    for chunk in self._stream:
+                 ^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_transports/default.py", line 126, in __iter__
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.13/3.13.12_1/Frameworks/Python.framework/Versions/3.13/lib/python3.13/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadError: [Errno 54] Connection reset by peer
+===== AAPL committee finished: FAILED (exit 1) =====
+===== basket deadline reached; skipping remaining tickers =====
+
+===== position sweep started @ 2026-11-30 11:29:49 MST =====
+===== sweep @ 2026-11-30T18:29:50.364298+00:00 =====
+  [sweep] je_383b519143: order list failed: unhandled errors in a TaskGroup (1 sub-exception)
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] je_3f38f18038: no quote for JPM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_6add8153ed: no quote for MSFT, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_771f90090e: no quote for JPM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_6bfa7a5644: no quote for SOXL, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_65168368e0: no quote for AAPL, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_b0347e116d: no quote for JPM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_d380a92b8f: no quote for XOM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_1503e049eb: no quote for TQQQ, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_3b29dbc5b7: no quote for AAPL, skipping
+[refresh] failed: The read operation timed out
+  [sweep] shadow sh_41138a96f1: no quote for JPM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_25c705c26b: no quote for TQQQ, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_7b1c1ff101: no quote for SOXL, skipping
+[refresh] failed: [Errno 54] Connection reset by peer
+  [sweep] shadow sh_195ccae245: no quote for AAPL, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_1ebed3ee77: no quote for JPM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_fc399a16fc: no quote for XOM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] nothing to close.
+===== position sweep finished: OK =====
+
+===== outcome reflection skipped: basket deadline reached =====
+
+===== basket completed with 4 failed step(s); inspect this log =====
+===== basket process exited: 1 @ 2026-11-30 13:42:58 MST =====

@@ -74,6 +74,15 @@ check, whitelist, kill switch, notional/sleeve checks, and one-share live ramp.
 Automatic quantity resizing is disabled for this action. Robinhood receives a
 pre-trade review before submission.
 
+Every proposal records `time_in_force`, `expires_at`, and an order tactic.
+High-conviction limit orders use `marketable`, which the host re-prices at or
+through the current ask/bid immediately before submission; explicit `dip_buy`
+limits remain waiting orders only until expiry. The daily sweep cancels expired
+orders, preserves confirmed partial fills, and records a zero-fill outcome when
+nothing executed. The weekly reflection includes a seven-day
+proposed-to-filled KPI, while broker state remains separate from journal fill
+state until reconciliation confirms the result.
+
 Sell requests are close-only: shorting is never supported, sellable shares are
 verified from Robinhood, and the kill switch, close gate, whitelist and quantity
 limit apply. Broker submissions are recorded by broker-reported state; queued or
@@ -103,6 +112,38 @@ running the server; optionally set `SPY_NTFY_SERVER` (HTTPS only) and
 Committee notifications are intentionally two concise lines; full analysis is
 retrievable by `review_id`. Never put account numbers or credentials in a topic
 name or notification content.
+
+Committee persistence is also responsible for calibration: every PM
+`propose` or `pass` deterministically creates a dated prediction with symbol,
+reference price, horizon sessions, conviction and engine score. The daily sweep
+grades matured records as hit/partial/miss from the terminal price path, and
+the weekly reflection prints per-persona Bull/Bear/PM tallies. Once a persona
+has at least 20 resolved forecasts, the PM context applies a bounded evidence
+weight; a persistently wrong persona loses influence without being excluded
+from the debate.
+
+The scheduled basket and decision-view scripts load only the three `SPY_NTFY_*`
+settings at startup through `cma_lab/launch_env.py`; the LaunchAgent plist does
+not contain the topic or token. After changing notification settings, the next
+scheduled invocation picks them up without copying secrets into the plist.
+
+Each scheduled basket run writes a one-line operator status to
+`cma_lab/run_status.txt` and detailed state to `cma_lab/run_health.json`. A run
+is healthy only when every configured engine and committee completed, the
+decision report was refreshed, the sweep ran, and no API/credit/traceback error
+appeared in that run's log segment. Failures send a high-priority ntfy alert.
+The reflection job checks this state and alerts when no successful basket run
+has occurred for more than seven days, covering missed launchd invocations while
+the Mac was asleep. These files are local runtime state and are gitignored.
+
+## Robinhood OAuth Callback
+
+The OAuth helper first tries the saved `ROBINHOOD_REDIRECT_URI` (defaulting to
+`http://localhost:8765/callback`). If that port is occupied, it binds an
+OS-assigned free localhost port and dynamically registers a new public OAuth
+client for that exact redirect URI. On successful consent, it stores the new
+client ID and redirect URI with the rotated tokens. It does not stop or reuse
+the process holding the old port.
 
 ## Sutra HTTP Adapter
 

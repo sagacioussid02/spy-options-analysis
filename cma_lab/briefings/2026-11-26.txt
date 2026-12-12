@@ -1,0 +1,538 @@
+===== basket run @ 2026-11-26 07:53:43 MST — basket: AAPL,JPM,XOM,MSFT,NVDA =====
+===== basket deadline: 10500s; per-step caps: token_refresh=60s engine=600s committee=1100s sweep=300s reflection=900s =====
+===== Robinhood token refresh started @ 2026-11-26 07:53:43 MST =====
+[refresh] failed: HTTP Error 401: Unauthorized
+===== Robinhood token refresh finished: FAILED (exit 1) =====
+
+--- AAPL ---
+===== AAPL engine started @ 2026-11-26 07:53:46 MST =====
+======================================================================
+SPY OPTIONS DECISION ENGINE
+Local Analysis | January 6, 2026
+======================================================================
+
+📊 Stage 1: Market Analysis
+----------------------------------------------------------------------
+✓ Market Snapshot report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/snapshot.json
+  (skipped: alignment is index-only, AAPL is not an index)
+
+✓ FinBert model loaded successfully
+  Analyzing direct FinBert sentiment for mentioned stocks...
+    Querying AAPL... ✓
+✓ News Sentiment report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/sentiment.json
+
+✓ SPY Momentum report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/momentum.json
+
+📊 Stage 1.6: Event-Driven Analysis
+----------------------------------------------------------------------
+
+📰 EVENT-DRIVEN ENGINE
+----------------------------------------------------------------------
+  (skipped: event impact weighting is index-only, AAPL is not an index)
+
+📊 Stage 1.5: Price Analysis
+----------------------------------------------------------------------
+✓ Price Analysis report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/price_analysis.json
+
+📊 Stage 2: Momentum Gate Check
+----------------------------------------------------------------------
+✅ MOMENTUM CONDITIONS MET - Proceeding to Stage 2
+
+📊 Stage 3: Options Analysis
+----------------------------------------------------------------------
+✓ Volatility Filter report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/volatility.json
+
+WARNING:utils.data_fetcher:Expiry 2026-01-09 not available for AAPL. Using nearest expiry.
+✓ Options What-If report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/options.json
+
+📊 Stage 4: Final Decision
+----------------------------------------------------------------------
+✓ Final Decision report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/final_decision.json
+
+======================================================================
+DECISION SUMMARY
+======================================================================
+Final Score: 98.2/100
+Decision: BUY SMALL
+Confidence: HIGH
+
+Reasoning:
+  • SPY momentum is bullish (EMA + VWAP aligned)
+  • Top holdings showing divergence
+  • News sentiment is strongly positive
+  • Volatility is elevated - consider smaller position
+
+All reports saved to /reports directory
+
+✓ Decision saved to database
+
+🎨 Updating dashboard...
+✓ Dashboard updated: /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/dashboard.html
+✓ Dashboard ready at: /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/dashboard.html
+
+===== AAPL engine finished: OK =====
+
+===== AAPL committee started @ 2026-11-26 08:25:44 MST =====
+
+=== committee debate deb_75bd424a14 ===
+
+--- BULL ---
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1161, in <module>
+    main()
+    ~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1157, in main
+    run_once()
+    ~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1041, in run_once
+    _, bull_captured = _run_session(
+                       ~~~~~~~~~~~~^
+        bull_id, env_id, vault_id, title=f"{debate_id}-bull", kickoff_text=bull_kickoff,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+                 "log_prediction": make_h_log_prediction("bull", debate_id)},
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        capture={"submit_case"})
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 912, in _run_session
+    return _run_session_once(*args, **kwargs)
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 936, in _run_session_once
+    session = c.beta.sessions.create(agent=agent_id, environment_id=env_id,
+                                     vault_ids=[vault_id], title=title)
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/resources/beta/sessions/sessions.py", line 146, in create
+    return self._post(
+           ~~~~~~~~~~^
+        "/v1/sessions?beta=true",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<14 lines>...
+        cast_to=BetaManagedAgentsSession,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_base_client.py", line 1374, in post
+    return cast(ResponseT, self.request(cast_to, opts, stream=stream, stream_cls=stream_cls))
+                           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_base_client.py", line 1147, in request
+    raise self._make_status_error_from_response(err.response) from None
+anthropic.BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'}, 'request_id': 'req_011ChRp8JWH44YThZ9S1sS2p'}
+===== AAPL committee finished: FAILED (exit 1) =====
+
+--- JPM ---
+===== JPM engine started @ 2026-11-26 08:56:36 MST =====
+======================================================================
+SPY OPTIONS DECISION ENGINE
+Local Analysis | January 6, 2026
+======================================================================
+
+📊 Stage 1: Market Analysis
+----------------------------------------------------------------------
+✓ Market Snapshot report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/snapshot.json
+  (skipped: alignment is index-only, JPM is not an index)
+
+✓ FinBert model loaded successfully
+  Analyzing direct FinBert sentiment for mentioned stocks...
+    Querying JPM... ✓
+✓ News Sentiment report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/sentiment.json
+
+✓ SPY Momentum report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/momentum.json
+
+📊 Stage 1.6: Event-Driven Analysis
+----------------------------------------------------------------------
+
+📰 EVENT-DRIVEN ENGINE
+----------------------------------------------------------------------
+  (skipped: event impact weighting is index-only, JPM is not an index)
+
+📊 Stage 1.5: Price Analysis
+----------------------------------------------------------------------
+✓ Price Analysis report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/price_analysis.json
+
+📊 Stage 2: Momentum Gate Check
+----------------------------------------------------------------------
+❌ MOMENTUM CONDITIONS FAILED - NO TRADE
+
+Trend: BEARISH
+RSI: 32.3
+EMA Cross: False
+Above VWAP: False
+
+===== JPM engine finished: OK =====
+
+===== JPM committee started @ 2026-11-26 08:56:41 MST =====
+
+=== committee debate deb_259b79f7ae ===
+
+--- BULL ---
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1161, in <module>
+    main()
+    ~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1157, in main
+    run_once()
+    ~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1041, in run_once
+    _, bull_captured = _run_session(
+                       ~~~~~~~~~~~~^
+        bull_id, env_id, vault_id, title=f"{debate_id}-bull", kickoff_text=bull_kickoff,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+                 "log_prediction": make_h_log_prediction("bull", debate_id)},
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        capture={"submit_case"})
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 912, in _run_session
+    return _run_session_once(*args, **kwargs)
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 936, in _run_session_once
+    session = c.beta.sessions.create(agent=agent_id, environment_id=env_id,
+                                     vault_ids=[vault_id], title=title)
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/resources/beta/sessions/sessions.py", line 146, in create
+    return self._post(
+           ~~~~~~~~~~^
+        "/v1/sessions?beta=true",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<14 lines>...
+        cast_to=BetaManagedAgentsSession,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_base_client.py", line 1374, in post
+    return cast(ResponseT, self.request(cast_to, opts, stream=stream, stream_cls=stream_cls))
+                           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_base_client.py", line 1147, in request
+    raise self._make_status_error_from_response(err.response) from None
+anthropic.BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'}, 'request_id': 'req_011ChRqJ5nCwjLKNHdzgeJiB'}
+===== JPM committee finished: FAILED (exit 1) =====
+
+--- XOM ---
+===== XOM engine started @ 2026-11-26 09:11:55 MST =====
+======================================================================
+SPY OPTIONS DECISION ENGINE
+Local Analysis | January 6, 2026
+======================================================================
+
+📊 Stage 1: Market Analysis
+----------------------------------------------------------------------
+✓ Market Snapshot report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/snapshot.json
+  (skipped: alignment is index-only, XOM is not an index)
+
+✓ FinBert model loaded successfully
+  Analyzing direct FinBert sentiment for mentioned stocks...
+    Querying XOM... ✓
+✓ News Sentiment report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/sentiment.json
+
+✓ SPY Momentum report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/momentum.json
+
+📊 Stage 1.6: Event-Driven Analysis
+----------------------------------------------------------------------
+
+📰 EVENT-DRIVEN ENGINE
+----------------------------------------------------------------------
+  (skipped: event impact weighting is index-only, XOM is not an index)
+
+📊 Stage 1.5: Price Analysis
+----------------------------------------------------------------------
+✓ Price Analysis report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/price_analysis.json
+
+📊 Stage 2: Momentum Gate Check
+----------------------------------------------------------------------
+❌ MOMENTUM CONDITIONS FAILED - NO TRADE
+
+Trend: BEARISH
+RSI: 37.6
+EMA Cross: False
+Above VWAP: False
+
+===== XOM engine finished: OK =====
+
+===== XOM committee started @ 2026-11-26 09:12:01 MST =====
+
+=== committee debate deb_981a544c23 ===
+
+--- BULL ---
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1161, in <module>
+    main()
+    ~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1157, in main
+    run_once()
+    ~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1041, in run_once
+    _, bull_captured = _run_session(
+                       ~~~~~~~~~~~~^
+        bull_id, env_id, vault_id, title=f"{debate_id}-bull", kickoff_text=bull_kickoff,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+                 "log_prediction": make_h_log_prediction("bull", debate_id)},
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        capture={"submit_case"})
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 912, in _run_session
+    return _run_session_once(*args, **kwargs)
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 936, in _run_session_once
+    session = c.beta.sessions.create(agent=agent_id, environment_id=env_id,
+                                     vault_ids=[vault_id], title=title)
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/resources/beta/sessions/sessions.py", line 146, in create
+    return self._post(
+           ~~~~~~~~~~^
+        "/v1/sessions?beta=true",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<14 lines>...
+        cast_to=BetaManagedAgentsSession,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_base_client.py", line 1374, in post
+    return cast(ResponseT, self.request(cast_to, opts, stream=stream, stream_cls=stream_cls))
+                           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_base_client.py", line 1147, in request
+    raise self._make_status_error_from_response(err.response) from None
+anthropic.BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'}, 'request_id': 'req_011ChRqKEfXCcVgmMUdjS38T'}
+===== XOM committee finished: FAILED (exit 1) =====
+
+--- MSFT ---
+===== MSFT engine started @ 2026-11-26 09:12:11 MST =====
+======================================================================
+SPY OPTIONS DECISION ENGINE
+Local Analysis | January 6, 2026
+======================================================================
+
+📊 Stage 1: Market Analysis
+----------------------------------------------------------------------
+✓ Market Snapshot report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/snapshot.json
+  (skipped: alignment is index-only, MSFT is not an index)
+
+✓ FinBert model loaded successfully
+  Analyzing direct FinBert sentiment for mentioned stocks...
+✓ News Sentiment report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/sentiment.json
+
+✓ SPY Momentum report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/momentum.json
+
+📊 Stage 1.6: Event-Driven Analysis
+----------------------------------------------------------------------
+
+📰 EVENT-DRIVEN ENGINE
+----------------------------------------------------------------------
+  (skipped: event impact weighting is index-only, MSFT is not an index)
+
+📊 Stage 1.5: Price Analysis
+----------------------------------------------------------------------
+✓ Price Analysis report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/price_analysis.json
+
+📊 Stage 2: Momentum Gate Check
+----------------------------------------------------------------------
+❌ MOMENTUM CONDITIONS FAILED - NO TRADE
+
+Trend: BEARISH
+RSI: 29.0
+EMA Cross: False
+Above VWAP: False
+
+===== MSFT engine finished: OK =====
+
+===== MSFT committee started @ 2026-11-26 09:12:15 MST =====
+
+=== committee debate deb_ec6dd451f0 ===
+
+--- BULL ---
+  session sesn_018pxYDiA1n17W5VahACzifJ — watch live: https://platform.claude.com/workspaces/default/sessions/sesn_018pxYDiA1n17W5VahACzifJ
+
+[session error] BetaManagedAgentsMCPAuthenticationFailedError(mcp_server_name='robinhood', message="MCP server 'robinhood' initialize failed: credential has been invalidated — re-authentication is required", retry_status=BetaManagedAgentsRetryStatusRetrying(type='retrying'), type='mcp_authentication_failed_error')
+I'll open the MSFT bull case by gathering the full context: engine scores, journal track record, current account standing, and live market conditions. Then I'll build a concrete thesis.
+  · web_search…
+[refresh] failed: HTTP Error 401: Unauthorized
+
+[retry] stream dropped/stalled ([Errno 54] Connection reset by peer); attempt 1/2; giving up after 2 attempts
+  session sesn_012xd9tgsmF9nqoKDZeudwgq — watch live: https://platform.claude.com/workspaces/default/sessions/sesn_012xd9tgsmF9nqoKDZeudwgq
+
+[session error] BetaManagedAgentsMCPAuthenticationFailedError(mcp_server_name='robinhood', message="MCP server 'robinhood' initialize failed: credential has been invalidated — re-authentication is required", retry_status=BetaManagedAgentsRetryStatusRetrying(type='retrying'), type='mcp_authentication_failed_error')
+[refresh] failed: HTTP Error 401: Unauthorized
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_transports/default.py", line 127, in __iter__
+    for part in self._httpcore_stream:
+                ^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_sync/connection_pool.py", line 407, in __iter__
+    raise exc from None
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_sync/connection_pool.py", line 403, in __iter__
+    for part in self._stream:
+                ^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_sync/http11.py", line 342, in __iter__
+    raise exc
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_sync/http11.py", line 334, in __iter__
+    for chunk in self._connection._receive_response_body(**kwargs):
+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_sync/http11.py", line 203, in _receive_response_body
+    event = self._receive_event(timeout=timeout)
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_sync/http11.py", line 217, in _receive_event
+    data = self._network_stream.read(
+        self.READ_NUM_BYTES, timeout=timeout
+    )
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_backends/sync.py", line 126, in read
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.13/3.13.12_1/Frameworks/Python.framework/Versions/3.13/lib/python3.13/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpcore/_exceptions.py", line 14, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadError: [Errno 54] Connection reset by peer
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1161, in <module>
+    main()
+    ~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1157, in main
+    run_once()
+    ~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1041, in run_once
+    _, bull_captured = _run_session(
+                       ~~~~~~~~~~~~^
+        bull_id, env_id, vault_id, title=f"{debate_id}-bull", kickoff_text=bull_kickoff,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+                 "log_prediction": make_h_log_prediction("bull", debate_id)},
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        capture={"submit_case"})
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 922, in _run_session
+    raise last
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 912, in _run_session
+    return _run_session_once(*args, **kwargs)
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 949, in _run_session_once
+    for event in stream:
+                 ^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_streaming.py", line 71, in __iter__
+    for item in self._iterator:
+                ^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_streaming.py", line 84, in __stream__
+    for sse in iterator:
+               ^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_streaming.py", line 75, in _iter_events
+    yield from self._decoder.iter_bytes(self.response.iter_bytes())
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_streaming.py", line 392, in iter_bytes
+    for chunk in self._iter_chunks(iterator):
+                 ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_streaming.py", line 403, in _iter_chunks
+    for chunk in iterator:
+                 ^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_models.py", line 897, in iter_bytes
+    for raw_bytes in self.iter_raw():
+                     ~~~~~~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_models.py", line 951, in iter_raw
+    for raw_stream_bytes in self.stream:
+                            ^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_client.py", line 153, in __iter__
+    for chunk in self._stream:
+                 ^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_transports/default.py", line 126, in __iter__
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.13/3.13.12_1/Frameworks/Python.framework/Versions/3.13/lib/python3.13/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadError: [Errno 54] Connection reset by peer
+===== MSFT committee finished: FAILED (exit 1) =====
+===== basket deadline reached; skipping remaining tickers =====
+
+===== position sweep started @ 2026-11-26 19:49:59 MST =====
+===== sweep @ 2026-11-27T03:05:25.747702+00:00 =====
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] je_383b519143: order list failed: unhandled errors in a TaskGroup (1 sub-exception)
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] je_3f38f18038: no quote for JPM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_771f90090e: no quote for JPM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_6bfa7a5644: no quote for SOXL, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_65168368e0: no quote for AAPL, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_b0347e116d: no quote for JPM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_1503e049eb: no quote for TQQQ, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_3b29dbc5b7: no quote for AAPL, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_41138a96f1: no quote for JPM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_25c705c26b: no quote for TQQQ, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_7b1c1ff101: no quote for SOXL, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_195ccae245: no quote for AAPL, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_1ebed3ee77: no quote for JPM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_fc399a16fc: no quote for XOM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+step exceeded 300s and was terminated
+===== position sweep finished: FAILED (exit 124) =====
+
+===== outcome reflection skipped: basket deadline reached =====
+
+===== basket completed with 8 failed step(s); inspect this log =====
+===== basket process exited: 1 @ 2026-11-27 00:07:51 MST =====

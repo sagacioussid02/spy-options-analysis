@@ -1,0 +1,426 @@
+===== basket run @ 2026-11-16 07:56:00 MST — basket: AAPL,JPM,XOM,MSFT,NVDA =====
+===== basket deadline: 10500s; per-step caps: token_refresh=60s engine=600s committee=1100s sweep=300s reflection=900s =====
+===== Robinhood token refresh started @ 2026-11-16 07:56:00 MST =====
+[refresh] failed: HTTP Error 401: Unauthorized
+===== Robinhood token refresh finished: FAILED (exit 1) =====
+
+--- AAPL ---
+===== AAPL engine started @ 2026-11-16 08:02:04 MST =====
+======================================================================
+SPY OPTIONS DECISION ENGINE
+Local Analysis | January 6, 2026
+======================================================================
+
+📊 Stage 1: Market Analysis
+----------------------------------------------------------------------
+✓ Market Snapshot report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/snapshot.json
+  (skipped: alignment is index-only, AAPL is not an index)
+
+✓ FinBert model loaded successfully
+  Analyzing direct FinBert sentiment for mentioned stocks...
+    Querying AAPL... ✓
+✓ News Sentiment report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/sentiment.json
+
+✓ SPY Momentum report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/momentum.json
+
+📊 Stage 1.6: Event-Driven Analysis
+----------------------------------------------------------------------
+
+📰 EVENT-DRIVEN ENGINE
+----------------------------------------------------------------------
+  (skipped: event impact weighting is index-only, AAPL is not an index)
+
+📊 Stage 1.5: Price Analysis
+----------------------------------------------------------------------
+✓ Price Analysis report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/price_analysis.json
+
+📊 Stage 2: Momentum Gate Check
+----------------------------------------------------------------------
+✅ MOMENTUM CONDITIONS MET - Proceeding to Stage 2
+
+📊 Stage 3: Options Analysis
+----------------------------------------------------------------------
+✓ Volatility Filter report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/volatility.json
+
+WARNING:utils.data_fetcher:Expiry 2026-01-09 not available for AAPL. Using nearest expiry.
+✓ Options What-If report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/options.json
+
+📊 Stage 4: Final Decision
+----------------------------------------------------------------------
+✓ Final Decision report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/final_decision.json
+
+======================================================================
+DECISION SUMMARY
+======================================================================
+Final Score: 99.8/100
+Decision: BUY SMALL
+Confidence: HIGH
+
+Reasoning:
+  • SPY momentum is bullish (EMA + VWAP aligned)
+  • Top holdings showing divergence
+  • News sentiment is strongly positive
+  • Volatility is elevated - consider smaller position
+
+All reports saved to /reports directory
+
+✓ Decision saved to database
+
+🎨 Updating dashboard...
+✓ Dashboard updated: /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/dashboard.html
+✓ Dashboard ready at: /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/dashboard.html
+
+===== AAPL engine finished: OK =====
+
+===== AAPL committee started @ 2026-11-16 08:30:44 MST =====
+===== decision view @ 2026-11-16 08:45:49 MST =====
+======================================================================
+SPY OPTIONS DECISION ENGINE
+Local Analysis | January 6, 2026
+======================================================================
+
+📊 Stage 1: Market Analysis
+----------------------------------------------------------------------
+✓ Market Snapshot report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/snapshot.json
+  (skipped: alignment is index-only, AAPL is not an index)
+
+✓ FinBert model loaded successfully
+  Analyzing direct FinBert sentiment for mentioned stocks...
+    Querying AAPL... WARNING:utils.data_fetcher:Expiry 2026-01-09 not available for AAPL. Using nearest expiry.
+✓
+✓ News Sentiment report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/sentiment.json
+
+✓ SPY Momentum report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/momentum.json
+
+📊 Stage 1.6: Event-Driven Analysis
+----------------------------------------------------------------------
+
+📰 EVENT-DRIVEN ENGINE
+----------------------------------------------------------------------
+  (skipped: event impact weighting is index-only, AAPL is not an index)
+
+📊 Stage 1.5: Price Analysis
+----------------------------------------------------------------------
+✓ Price Analysis report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/price_analysis.json
+
+📊 Stage 2: Momentum Gate Check
+----------------------------------------------------------------------
+✅ MOMENTUM CONDITIONS MET - Proceeding to Stage 2
+
+📊 Stage 3: Options Analysis
+----------------------------------------------------------------------
+✓ Volatility Filter report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/volatility.json
+
+✓ Options What-If report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/options.json
+
+📊 Stage 4: Final Decision
+----------------------------------------------------------------------
+✓ Final Decision report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/final_decision.json
+
+======================================================================
+DECISION SUMMARY
+======================================================================
+Final Score: 99.8/100
+Decision: BUY SMALL
+Confidence: HIGH
+
+Reasoning:
+  • SPY momentum is bullish (EMA + VWAP aligned)
+  • Top holdings showing divergence
+  • News sentiment is strongly positive
+  • Volatility is elevated - consider smaller position
+
+All reports saved to /reports directory
+
+✓ Decision saved to database
+
+🎨 Updating dashboard...
+✓ Dashboard updated: /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/dashboard.html
+✓ Dashboard ready at: /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/dashboard.html
+
+
+=== committee debate deb_e7d1d4172e ===
+
+--- BULL ---
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1161, in <module>
+    main()
+    ~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1157, in main
+    run_once()
+    ~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1041, in run_once
+    _, bull_captured = _run_session(
+                       ~~~~~~~~~~~~^
+        bull_id, env_id, vault_id, title=f"{debate_id}-bull", kickoff_text=bull_kickoff,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+                 "log_prediction": make_h_log_prediction("bull", debate_id)},
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        capture={"submit_case"})
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 912, in _run_session
+    return _run_session_once(*args, **kwargs)
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 936, in _run_session_once
+    session = c.beta.sessions.create(agent=agent_id, environment_id=env_id,
+                                     vault_ids=[vault_id], title=title)
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/resources/beta/sessions/sessions.py", line 146, in create
+    return self._post(
+           ~~~~~~~~~~^
+        "/v1/sessions?beta=true",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<14 lines>...
+        cast_to=BetaManagedAgentsSession,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_base_client.py", line 1374, in post
+    return cast(ResponseT, self.request(cast_to, opts, stream=stream, stream_cls=stream_cls))
+                           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_base_client.py", line 1147, in request
+    raise self._make_status_error_from_response(err.response) from None
+anthropic.BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'}, 'request_id': 'req_011Ch6sEC2nbbp32qvZh9hDJ'}
+===== AAPL committee finished: FAILED (exit 1) =====
+
+--- JPM ---
+===== JPM engine started @ 2026-11-16 08:45:59 MST =====
+======================================================================
+SPY OPTIONS DECISION ENGINE
+Local Analysis | January 6, 2026
+======================================================================
+
+📊 Stage 1: Market Analysis
+----------------------------------------------------------------------
+✓ Market Snapshot report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/snapshot.json
+  (skipped: alignment is index-only, JPM is not an index)
+
+[engine] running spy_decision_engine/main.py (this can take a while)...
+================================================================
+DECISION VIEW
+================================================================
+ENGINE SIGNAL (from final_decision.json)
+  decision : BUY SMALL  (score 99.8, confidence HIGH)
+  snapshot : AAPL $354.7 at   (trend BULLISH)
+  intent   : buy 1 AAPL limit @ $353.84  (TP $357.1, stop $342.43)
+----------------------------------------------------------------
+[deploy] read agent already hosted: agent_0168hp2GEqSPTGP4iuNXRhNW
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/decision_view.py", line 151, in <module>
+    main()
+    ~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/decision_view.py", line 114, in main
+    session = client().beta.sessions.create(
+        agent=agent_id,
+    ...<2 lines>...
+        title="decision view",
+    )
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/resources/beta/sessions/sessions.py", line 146, in create
+    return self._post(
+           ~~~~~~~~~~^
+        "/v1/sessions?beta=true",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<14 lines>...
+        cast_to=BetaManagedAgentsSession,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_base_client.py", line 1374, in post
+    return cast(ResponseT, self.request(cast_to, opts, stream=stream, stream_cls=stream_cls))
+                           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_base_client.py", line 1147, in request
+    raise self._make_status_error_from_response(err.response) from None
+anthropic.BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'}, 'request_id': 'req_011Ch6sEPA2WpZ6FqUiBovU1'}
+✓ FinBert model loaded successfully
+  Analyzing direct FinBert sentiment for mentioned stocks...
+    Querying JPM... ✓
+✓ News Sentiment report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/sentiment.json
+
+✓ SPY Momentum report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/momentum.json
+
+📊 Stage 1.6: Event-Driven Analysis
+----------------------------------------------------------------------
+
+📰 EVENT-DRIVEN ENGINE
+----------------------------------------------------------------------
+  (skipped: event impact weighting is index-only, JPM is not an index)
+
+📊 Stage 1.5: Price Analysis
+----------------------------------------------------------------------
+✓ Price Analysis report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/price_analysis.json
+
+📊 Stage 2: Momentum Gate Check
+----------------------------------------------------------------------
+✅ MOMENTUM CONDITIONS MET - Proceeding to Stage 2
+
+📊 Stage 3: Options Analysis
+----------------------------------------------------------------------
+✓ Volatility Filter report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/volatility.json
+
+WARNING:utils.data_fetcher:Expiry 2026-01-09 not available for JPM. Using nearest expiry.
+✓ Options What-If report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/options.json
+
+📊 Stage 4: Final Decision
+----------------------------------------------------------------------
+✓ Final Decision report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/final_decision.json
+
+======================================================================
+DECISION SUMMARY
+======================================================================
+Final Score: 99.8/100
+Decision: BUY SMALL
+Confidence: HIGH
+
+Reasoning:
+  • SPY momentum is bullish (EMA + VWAP aligned)
+  • Top holdings showing divergence
+  • News sentiment is strongly positive
+  • Volatility is elevated - consider smaller position
+
+All reports saved to /reports directory
+
+✓ Decision saved to database
+
+🎨 Updating dashboard...
+✓ Dashboard updated: /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/dashboard.html
+✓ Dashboard ready at: /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/dashboard.html
+
+===== JPM engine finished: OK =====
+
+===== JPM committee started @ 2026-11-16 08:46:04 MST =====
+
+=== committee debate deb_f950333c3f ===
+
+--- BULL ---
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1161, in <module>
+    main()
+    ~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1157, in main
+    run_once()
+    ~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 1041, in run_once
+    _, bull_captured = _run_session(
+                       ~~~~~~~~~~~~^
+        bull_id, env_id, vault_id, title=f"{debate_id}-bull", kickoff_text=bull_kickoff,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+                 "log_prediction": make_h_log_prediction("bull", debate_id)},
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        capture={"submit_case"})
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 912, in _run_session
+    return _run_session_once(*args, **kwargs)
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 936, in _run_session_once
+    session = c.beta.sessions.create(agent=agent_id, environment_id=env_id,
+                                     vault_ids=[vault_id], title=title)
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/resources/beta/sessions/sessions.py", line 146, in create
+    return self._post(
+           ~~~~~~~~~~^
+        "/v1/sessions?beta=true",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<14 lines>...
+        cast_to=BetaManagedAgentsSession,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_base_client.py", line 1374, in post
+    return cast(ResponseT, self.request(cast_to, opts, stream=stream, stream_cls=stream_cls))
+                           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/anthropic/_base_client.py", line 1147, in request
+    raise self._make_status_error_from_response(err.response) from None
+anthropic.BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.'}, 'request_id': 'req_011Ch6tRCBPq2wLAByhDEqL6'}
+===== JPM committee finished: FAILED (exit 1) =====
+
+--- XOM ---
+===== XOM engine started @ 2026-11-16 09:01:35 MST =====
+======================================================================
+SPY OPTIONS DECISION ENGINE
+Local Analysis | January 6, 2026
+======================================================================
+
+📊 Stage 1: Market Analysis
+----------------------------------------------------------------------
+✓ Market Snapshot report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/snapshot.json
+  (skipped: alignment is index-only, XOM is not an index)
+
+step exceeded 600s and was terminated
+===== XOM engine finished: FAILED (exit 124) =====
+===== XOM committee skipped: engine did not finish successfully =====
+===== basket deadline reached; skipping remaining tickers =====
+
+===== position sweep started @ 2026-11-16 14:54:46 MST =====
+===== sweep @ 2026-11-16T21:54:47.110261+00:00 =====
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] je_383b519143: order list failed: unhandled errors in a TaskGroup (1 sub-exception)
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] je_3f38f18038: no quote for JPM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_771f90090e: no quote for JPM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_6bfa7a5644: no quote for SOXL, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_65168368e0: no quote for AAPL, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_1503e049eb: no quote for TQQQ, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_3b29dbc5b7: no quote for AAPL, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_25c705c26b: no quote for TQQQ, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_7b1c1ff101: no quote for SOXL, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] shadow sh_fc399a16fc: no quote for XOM, skipping
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+[refresh] failed: HTTP Error 401: Unauthorized
+  [sweep] nothing to close.
+===== position sweep finished: OK =====
+
+===== outcome reflection skipped: basket deadline reached =====
+
+===== basket completed with 6 failed step(s); inspect this log =====
+===== basket process exited: 1 @ 2026-11-16 14:57:20 MST =====

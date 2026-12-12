@@ -82,11 +82,22 @@ SEED_BELIEFS = {
 
 
 def _read_beliefs(persona: str) -> str:
+    from predictions import PredictionStore
+
     beliefs = store().load("beliefs", {}) or {}
     if persona not in beliefs:
         beliefs[persona] = SEED_BELIEFS.get(persona, f"# {persona} beliefs\n\n(no notes yet)\n")
         store().save("beliefs", beliefs)
     text = beliefs[persona]
+    score = PredictionStore().verdict_scorecard().get(persona, {})
+    if score.get("n"):
+        weight = score.get("weight", 1.0)
+        text += (
+            f"\n\nCalibration overlay (host-generated): n={score['n']}, "
+            f"hit={score['hit']}, partial={score['partial']}, miss={score['miss']}, "
+            f"weight={weight:.2f}. Treat this evidence as weight, not a veto; "
+            f"weights change only after 20 resolved forecasts.\n"
+        )
     words = text.split()
     return text if len(words) <= 3000 else " ".join(words[-3000:])
 
@@ -99,6 +110,15 @@ def load_debates() -> list[dict]:
 
 
 def save_debate(debate: dict) -> None:
+    from predictions import PredictionStore
+
+    entries = [e for e in J._load() if e.get("debate_id") == debate.get("id")]
+    shadows = [e for e in ShadowStore()._load() if e.get("debate_id") == debate.get("id")]
+    PredictionStore().log_committee_verdict(
+        debate=debate,
+        journal_entry=entries[-1] if entries else None,
+        shadow_entry=shadows[-1] if shadows else None,
+    )
     docs = store().load("debates", {}) or {}
     docs[debate["id"]] = debate
     store().save("debates", docs)
@@ -296,45 +316,9 @@ def _mobile_notification_body(notification: dict) -> str:
 
 
 def _send_ntfy_notification(title: str, notification: dict) -> dict:
-    import re
-    import urllib.error
-    import urllib.parse
-    import urllib.request
-    from urllib.parse import urlsplit
+    from notifications import send_ntfy_text
 
-    from lab import lab_env
-
-    topic = (lab_env("SPY_NTFY_TOPIC") or "").strip()
-    if not topic:
-        return {"status": "disabled", "detail": "SPY_NTFY_TOPIC is not configured."}
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", topic):
-        return {"status": "error", "detail": "SPY_NTFY_TOPIC must be 1-128 letters, digits, underscores, or hyphens."}
-
-    server = (lab_env("SPY_NTFY_SERVER", "https://ntfy.sh") or "https://ntfy.sh").strip().rstrip("/")
-    parsed = urlsplit(server)
-    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password \
-            or parsed.query or parsed.fragment:
-        return {"status": "error", "detail": "SPY_NTFY_SERVER must be an HTTPS base URL without credentials, query, or fragment."}
-
-    url = f"{server}/{urllib.parse.quote(topic, safe='')}"
-    data = _mobile_notification_body(notification).encode("utf-8")
-    headers = {
-        "Title": title.replace("\r", " ").replace("\n", " ")[:120],
-        "Priority": "default",
-        "Content-Type": "text/plain; charset=utf-8",
-    }
-    token = (lab_env("SPY_NTFY_TOKEN") or "").strip()
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(url, data=data, headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(request, timeout=8) as response:
-            response.read()
-    except urllib.error.HTTPError as exc:
-        return {"status": "error", "detail": f"ntfy returned HTTP {exc.code}."}
-    except Exception as exc:  # noqa: BLE001
-        return {"status": "error", "detail": _compact(f"ntfy request failed: {exc}", 300)}
-    return {"status": "sent", "detail": f"Notification posted to configured ntfy server ({parsed.hostname})."}
+    return send_ntfy_text(title, _mobile_notification_body(notification))
 
 
 def _notify_operator(title: str, body: str, notification: Optional[dict] = None) -> dict:
@@ -505,6 +489,18 @@ SUBMIT_CASE_TOOL = {
                     "quantity": {"type": "number"},
                     "entry_style": {"type": "string", "description": "limit or market"},
                     "limit_price": {"type": "number"},
+                    "horizon_sessions": {
+                        "type": "integer",
+                        "description": "Number of sessions to grade the PM verdict; default 5",
+                    },
+                    "order_tactic": {
+                        "type": "string",
+                        "description": "marketable (execute at/through current bid/ask) or dip_buy (wait for the stated limit)",
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "description": "ISO-8601 deadline; unfilled orders are cancelled at expiry",
+                    },
                     "exit_plan": _EXIT_PLAN_SCHEMA,
                 },
                 "required": ["side", "symbol", "quantity", "entry_style", "exit_plan"],
@@ -537,6 +533,16 @@ PROPOSE_TOOL = {
             "quantity": {"type": "number"},
             "entry_style": {"type": "string"},
             "limit_price": {"type": "number"},
+            "horizon_sessions": {
+                "type": "integer",
+                "description": "Number of sessions to grade this PM verdict; default 5",
+            },
+            "order_tactic": {"type": "string", "description":
+                "marketable for high-conviction limits (host reprices at/through the live ask), "
+                "or dip_buy to wait only until expires_at."},
+            "expires_at": {"type": "string", "description":
+                "ISO-8601 order deadline. Defaults to eight hours when omitted."},
+            "time_in_force": {"type": "string", "description": "gfd (default) or gtc"},
             "kill_criteria": {"type": "string", "description": "What specific price "
                               "action or event would prove this thesis wrong?"},
             "exit_plan": _EXIT_PLAN_SCHEMA,
@@ -557,7 +563,7 @@ PROPOSE_TOOL = {
                       "more rigorous than you are."},
         },
         "required": ["thesis", "conviction", "side", "symbol", "quantity", "entry_style",
-                     "kill_criteria", "exit_plan", "origin_reason"],
+                     "kill_criteria", "exit_plan", "order_tactic", "expires_at", "origin_reason"],
         "additionalProperties": False,
     },
 }
@@ -642,7 +648,9 @@ def make_h_log_prediction(persona: str, debate_id: Optional[str] = None):
 
 def _calibration_text() -> str:
     from predictions import PredictionStore
-    table = PredictionStore().calibration_table()
+    prediction_store = PredictionStore()
+    table = prediction_store.calibration_table()
+    scorecard = prediction_store.verdict_scorecard()
     if not table:
         return ("Calibration table: no resolved predictions yet — not meaningful "
                 "until several predictions mature and resolve.")
@@ -651,7 +659,19 @@ def _calibration_text() -> str:
     for persona, cats in table.items():
         parts = ", ".join(f"{cat} {stats['mean_brier']} (n={stats['n']})"
                           for cat, stats in cats.items())
-        lines.append(f"  {persona}: {parts}")
+        tally = scorecard.get(persona) or {}
+        weight = (
+            f", committee weight={tally['weight']:.2f} "
+            f"(score={tally['score']:.0%}, n={tally['n']})"
+            if tally else ""
+        )
+        lines.append(f"  {persona}: {parts}{weight}")
+    for persona, tally in scorecard.items():
+        if persona not in table:
+            lines.append(
+                f"  {persona}: committee weight={tally['weight']:.2f} "
+                f"(score={tally['score']:.0%}, n={tally['n']})"
+            )
     return "\n".join(lines)
 
 
@@ -663,7 +683,11 @@ PASS_TOOL = {
                    "later against what actually happened.",
     "input_schema": {
         "type": "object",
-        "properties": {"reason": {"type": "string"}},
+        "properties": {
+            "reason": {"type": "string"},
+            "conviction": {"type": "number", "description": "0.05-0.95 confidence in the pass"},
+            "horizon_sessions": {"type": "integer", "description": "Default 5 sessions"},
+        },
         "required": ["reason"],
         "additionalProperties": False,
     },
@@ -873,6 +897,12 @@ def make_h_pass(debate_id: str, bull_case: dict, engine_snapshot: Optional[dict]
             note = " (entry price from engine snapshot — live quote unavailable)"
         entry = ShadowStore().record_pass(debate_id=debate_id, symbol=symbol, side=side,
                                           entry_price=quote, exit_plan=exit_plan, reason=reason)
+        entries = ShadowStore()._load()
+        entries[-1].update(
+            conviction=float(inp.get("conviction") or (bull_case or {}).get("confidence") or 0.55),
+            horizon_sessions=max(1, int(inp.get("horizon_sessions", 5))),
+        )
+        ShadowStore()._save(entries)
         return f"Passed — recorded as shadow {entry.id}{note} for later grading. Reason: {reason}"
     return _h
 

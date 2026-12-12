@@ -1,0 +1,160 @@
+===== decision view @ 2026-10-12 08:50:34 MDT =====
+======================================================================
+SPY OPTIONS DECISION ENGINE
+Local Analysis | January 6, 2026
+======================================================================
+
+📊 Stage 1: Market Analysis
+----------------------------------------------------------------------
+✓ Market Snapshot report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/snapshot.json
+  (skipped: alignment is index-only, AAPL is not an index)
+
+✓ FinBert model loaded successfully
+  Analyzing direct FinBert sentiment for mentioned stocks...
+    Querying AAPL... WARNING:utils.data_fetcher:Expiry 2026-01-09 not available for AAPL. Using nearest expiry.
+✓
+✓ News Sentiment report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/sentiment.json
+
+✓ SPY Momentum report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/momentum.json
+
+📊 Stage 1.6: Event-Driven Analysis
+----------------------------------------------------------------------
+
+📰 EVENT-DRIVEN ENGINE
+----------------------------------------------------------------------
+  (skipped: event impact weighting is index-only, AAPL is not an index)
+
+📊 Stage 1.5: Price Analysis
+----------------------------------------------------------------------
+✓ Price Analysis report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/price_analysis.json
+
+📊 Stage 2: Momentum Gate Check
+----------------------------------------------------------------------
+✅ MOMENTUM CONDITIONS MET - Proceeding to Stage 2
+
+📊 Stage 3: Options Analysis
+----------------------------------------------------------------------
+✓ Volatility Filter report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/volatility.json
+
+✓ Options What-If report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/options.json
+
+📊 Stage 4: Final Decision
+----------------------------------------------------------------------
+✓ Final Decision report written to /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/final_decision.json
+
+======================================================================
+DECISION SUMMARY
+======================================================================
+Final Score: 100/100
+Decision: BUY SMALL
+Confidence: HIGH
+
+Reasoning:
+  • SPY momentum is bullish (EMA + VWAP aligned)
+  • Top holdings showing divergence
+  • News sentiment is strongly positive
+  • Volatility environment is favorable for options
+
+All reports saved to /reports directory
+
+✓ Decision saved to database
+
+🎨 Updating dashboard...
+✓ Dashboard updated: /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/dashboard.html
+✓ Dashboard ready at: /Users/siddharthshankar/workspace/spy/spy_decision_engine/reports/dashboard.html
+
+[engine] running spy_decision_engine/main.py (this can take a while)...
+================================================================
+DECISION VIEW
+================================================================
+ENGINE SIGNAL (from final_decision.json)
+  decision : BUY SMALL  (score 100, confidence HIGH)
+  snapshot : SPY $341.2 at   (trend BULLISH)
+  intent   : buy 1 AAPL limit @ $338.61  (TP $342.63, stop $327.47)
+----------------------------------------------------------------
+[deploy] read agent already hosted: agent_0168hp2GEqSPTGP4iuNXRhNW
+LIVE BRIEFING (read-only agent agent_0168hp2GEqSPTGP4iuNXRhNW)
+  watch live: https://platform.claude.com/workspaces/default/sessions/sesn_019SqNFv8n5JtqXj4ar8SiHV
+
+    agent: Now I'll pull live quotes, portfolio, positions, tradability, and recent orders for the primary trading account (the margin account 587714478):
+    agent: ## **BRIEFING: SPY SIGNAL VALIDATION**
+
+**[FLAG] Signal Target Mismatch**
+Your engine says **BUY SPY**, but the derived intent is **BUY AAPL at $338.61**. These are two different securities. Clarify which one your signal engine actually intended.
+
+---
+
+### **Live Market vs. Engine Snapshot**
+
+| Metric | Engine Snapshot | Live Quote | Status |
+|--------|---|---|---|
+| **SPY** | $341.20 | $778.25 | ⚠️ **MASSIVE DRIFT** |
+| **AAPL** | (N/A) | $341.11 | ✓ Reasonable |
+
+**SPY has drifted over 128% since your snapshot** ($341.20 → $778.25). Your signal is **stale** — this looks like a data reset or old timestamp. Do not rely on it without re-validating the engine logic.
+
+---
+
+### **Entry Feasibility (AAPL at $338.61 limit)**
+
+Live AAPL: **$341.11** (bid $341.09, ask $341.12)
+- Your limit of **$338.61 is 0.73% below** live price and **unlikely to fill** in normal conditions unless the market gaps down. That said, you already hold 0.021135 AAPL, so the position size is tiny.
+
+---
+
+### **Account Capacity**
+
+- **Account Value**: $8,900.72
+- **Buying Power**: $15,258.73 (margin account)
+- **Position**: Highly diversified (25+ holdings). **No SPY or AAPL holdings of size** — 0.021135 AAPL and 0.004048 SPY.
+- **Liquidity**: ✓ Ample
+
+---
+
+### **Tradability & Recent Activity**
+
+- **Both SPY & AAPL**: Fully tradable, fractional allowed ✓
+- **Recent orders** (last 48h): Mostly small recurring DRIP purchases and user-initiated single shares. No active limit orders or unusual halts.
+
+---
+
+### **Summary**
+
+1. **Signal is stale** — SPY price discrepancy is too large to trust without re-validation
+2. **Entry target (AAPL $338.61) is unrealistic** at current $341.11 live price
+3. **Capacity is solid** — buying power and account health support a trade
+4. **Clarify intent**: SPY or AAPL? They're completely different bets
+
+**Your call.**
+
+================================================================
+[cost] claude-haiku-4-5: input 3327 fresh + 4906 cached + 0 written, output 1305
+[cost] estimated this run: $0.0103
+Engine said WHAT to consider; the agent grounded it in your LIVE account + market. Your call.
+
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 828, in <module>
+    main()
+    ~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 824, in main
+    run_once()
+    ~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 714, in run_once
+    debate_track_record = _debate_track_record()
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 125, in _debate_track_record
+    for d in load_debates():
+             ~~~~~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/committee.py", line 97, in load_debates
+    docs = store().load("debates", {}) or {}
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/store.py", line 160, in load
+    row = conn.execute("SELECT data FROM collections WHERE name = %s", (name,)).fetchone()
+          ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.OperationalError: consuming input failed: server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.

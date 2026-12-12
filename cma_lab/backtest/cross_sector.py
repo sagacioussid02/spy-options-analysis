@@ -24,7 +24,13 @@ if str(_CMA_LAB_DIR) not in sys.path:
     sys.path.insert(0, str(_CMA_LAB_DIR))
 
 from backtest.engine import fetch_earnings, fetch_history, run_backtest, summarize  # noqa: E402
-from backtest.strategies import NEEDS_EARNINGS, NEEDS_REFERENCE, STRATEGIES  # noqa: E402
+from backtest.strategies import (  # noqa: E402
+    DISABLED_STRATEGIES,
+    DISABLED_STRATEGY_REASONS,
+    NEEDS_EARNINGS,
+    NEEDS_REFERENCE,
+    STRATEGIES,
+)
 
 # One representative ticker per sector already in cli.py's SECTOR_ETF map —
 # deliberately not every ticker in that map, just enough to cover distinct
@@ -39,6 +45,57 @@ DEFAULT_BASKET = {
     "PG": "XLP",     # Consumer Staples
     "CAT": "XLI",    # Industrials
 }
+
+
+def strategy_rollup(results: dict) -> dict:
+    rollup = {}
+    for ticker_results in results.values():
+        for name, summary in ticker_results.items():
+            row = rollup.setdefault(name, {"n": 0, "total_pnl": 0.0, "wins": 0})
+            n = int(summary.get("n", 0))
+            row["n"] += n
+            row["total_pnl"] += float(summary.get("total_pnl", 0.0))
+            row["wins"] += round(float(summary.get("win_rate", 0.0)) * n)
+    output = {}
+    for name, row in rollup.items():
+        n = row["n"]
+        output[name] = {
+            "n": n,
+            "win_rate": round(row["wins"] / n, 4) if n else 0.0,
+            "total_pnl": round(row["total_pnl"], 2),
+            "expectancy_per_trade": round(row["total_pnl"] / n, 4) if n else None,
+        }
+    return output
+
+
+def baseline_comparison(results: dict, baseline_path: Path) -> dict | None:
+    if not baseline_path.exists():
+        return None
+    try:
+        baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    baseline_results = baseline.get("results")
+    if not isinstance(baseline_results, dict):
+        return None
+    baseline_rollup = strategy_rollup(baseline_results)
+    current_rollup = strategy_rollup(results)
+    baseline_pnl = sum(float(row["total_pnl"]) for row in baseline_rollup.values())
+    baseline_n = sum(int(row["n"]) for row in baseline_rollup.values())
+    active_pnl = sum(float(row["total_pnl"]) for row in current_rollup.values())
+    active_n = sum(int(row["n"]) for row in current_rollup.values())
+    return {
+        "path": str(baseline_path),
+        "baseline_strategy_count": len(baseline_rollup),
+        "baseline_n": baseline_n,
+        "baseline_total_pnl": round(baseline_pnl, 2),
+        "baseline_expectancy_per_trade": round(baseline_pnl / baseline_n, 4) if baseline_n else None,
+        "active_strategy_count": len(current_rollup),
+        "active_n": active_n,
+        "active_total_pnl": round(active_pnl, 2),
+        "active_expectancy_per_trade": round(active_pnl / active_n, 4) if active_n else None,
+        "total_pnl_improvement": round(active_pnl - baseline_pnl, 2),
+    }
 
 
 def run_ticker(ticker: str, sector_ticker: str, start: str, end: str,
@@ -82,6 +139,11 @@ def main() -> None:
                                                   "Sector ETF is looked up from cli.py's SECTOR_ETF map.")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "results" / "cross_sector.json"),
                     help="Where to write the consolidated JSON.")
+    ap.add_argument(
+        "--baseline",
+        default=str(Path(__file__).resolve().parent / "results" / "cross_sector.json"),
+        help="Optional prior result file used only for aggregate comparison.",
+    )
     args = ap.parse_args()
 
     if args.tickers:
@@ -104,11 +166,21 @@ def main() -> None:
         "start": args.start,
         "end": args.end,
         "basket": basket,
+        "active_strategies": list(STRATEGIES),
+        "disabled_strategies": {
+            name: DISABLED_STRATEGY_REASONS[name]
+            for name in sorted(DISABLED_STRATEGIES)
+        },
         "results": {},
     }
     for ticker, sector_ticker in basket.items():
         out["results"][ticker] = run_ticker(ticker, sector_ticker, args.start, args.end,
                                             spy_bars, earnings_needed)
+
+    out["strategy_rollup"] = strategy_rollup(out["results"])
+    comparison = baseline_comparison(out["results"], Path(args.baseline))
+    if comparison is not None:
+        out["baseline_comparison"] = comparison
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -118,17 +190,19 @@ def main() -> None:
     # Roll up per-strategy stats across the whole basket — this is what the
     # bandit layer's priors will be seeded from.
     print("\n=== Cross-sector rollup (sum across basket) ===")
-    rollup = {}
-    for ticker_results in out["results"].values():
-        for name, summary in ticker_results.items():
-            r = rollup.setdefault(name, {"n": 0, "total_pnl": 0.0, "wins": 0})
-            n = summary.get("n", 0)
-            r["n"] += n
-            r["total_pnl"] += summary.get("total_pnl", 0.0)
-            r["wins"] += round(summary.get("win_rate", 0.0) * n)
-    for name, r in sorted(rollup.items(), key=lambda kv: -kv[1]["total_pnl"]):
-        win_rate = r["wins"] / r["n"] if r["n"] else 0.0
-        print(f"  {name:<30} n={r['n']:<5} win_rate={win_rate:.3f}  total_pnl={r['total_pnl']:.2f}")
+    for name, row in sorted(
+        out["strategy_rollup"].items(), key=lambda item: -item[1]["total_pnl"]
+    ):
+        print(
+            f"  {name:<30} n={row['n']:<5} win_rate={row['win_rate']:.3f}  "
+            f"total_pnl={row['total_pnl']:.2f}"
+        )
+    if comparison is not None:
+        print(
+            f"\nBaseline comparison: aggregate P&L "
+            f"{comparison['baseline_total_pnl']:.2f} -> {comparison['active_total_pnl']:.2f} "
+            f"(delta {comparison['total_pnl_improvement']:+.2f})"
+        )
 
 
 if __name__ == "__main__":

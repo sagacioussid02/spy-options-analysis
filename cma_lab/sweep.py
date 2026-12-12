@@ -193,6 +193,143 @@ def reconcile() -> None:
                           filled_qty=qty or None)
 
 
+def _expired(entry: dict, now: datetime) -> bool:
+    value = entry.get("expires_at")
+    if not value:
+        return False
+    try:
+        expiry = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        print(f"  [sweep] {entry['id']}: invalid expires_at={value!r}")
+        return False
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    return now >= expiry
+
+
+def expire_unfilled_orders(
+    *, now: Optional[datetime] = None, sim_only: bool = False
+) -> list[dict]:
+    """Cancel expired proposals/orders and record that they did not fill."""
+    now = now or datetime.now(timezone.utc)
+    changed = []
+    entries = J.orders_needing_reconciliation()
+    entries += [
+        entry for entry in J._load()
+        if entry.get("status") in ("proposed", "approved")
+    ]
+    seen = set()
+    for entry in entries:
+        if entry["id"] in seen or not _expired(entry, now):
+            continue
+        if sim_only and entry.get("mode") == "live":
+            continue
+        seen.add(entry["id"])
+        order_id = entry.get("broker_order_id")
+        order = None
+        ref_id = entry.get("broker_order_ref_id")
+        if entry.get("mode") == "live" and entry.get("status") not in ("proposed", "approved"):
+            if not order_id and ref_id:
+                try:
+                    raw = mcp_call_tool(
+                        "get_equity_orders", {"account_number": ACCOUNT}
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    print(f"  [sweep] {entry['id']}: order lookup failed: {exc}; will retry")
+                    continue
+                order = order_state.match_record(raw, ref_id=ref_id)
+                order_id = str(order["id"]) if order else None
+            elif order_id:
+                order = _fetch_order(order_id)
+            if not order or not order_id:
+                print(f"  [sweep] {entry['id']}: expired live order cannot be located; "
+                      "will retry rather than falsifying unfilled status")
+                continue
+            kind = order_state.classify(order)
+            if kind == "filled":
+                fill_price = (
+                    order_state.average_price(order)
+                    or entry.get("limit_price")
+                    or entry.get("snapshot_price")
+                    or _quote(entry["symbol"])
+                )
+                if fill_price is None:
+                    print(f"  [sweep] {entry['id']}: filled order needs a price; will retry")
+                    continue
+                J.mark_executed(
+                    entry["id"],
+                    fill_price=fill_price,
+                    filled_qty=order_state.filled_quantity(order)
+                    or float(entry["quantity"]),
+                    broker_order_id=order_id,
+                    broker_order_state=str(order["state"]),
+                )
+                changed.append(J.get(entry["id"]))
+                continue
+            if kind == "rejected":
+                updated = J._update(
+                    entry["id"],
+                    status="unfilled",
+                    broker_order_id=order_id,
+                    broker_order_state=str(order["state"]),
+                    filled_qty=0,
+                )
+                if updated:
+                    changed.append(updated)
+                continue
+        filled_qty = float(entry.get("filled_qty") or (
+            order_state.filled_quantity(order) if order else 0
+        ) or 0)
+        if entry.get("mode") == "live" and order_id:
+            try:
+                raw = mcp_call_tool(
+                    "cancel_equity_order",
+                    {"account_number": ACCOUNT, "order_id": order_id},
+                )
+            except Exception as exc:  # noqa: BLE001
+                print(f"  [sweep] {entry['id']}: cancellation failed: {exc}; will retry")
+                continue
+            if str(raw).lstrip().startswith("API error"):
+                print(f"  [sweep] {entry['id']}: cancellation refused: {raw[:200]}; will retry")
+                continue
+        reason = f"Order expired at {entry['expires_at']} before full fill."
+        if filled_qty > 0:
+            fill_price = (
+                order_state.average_price(order)
+                or entry.get("limit_price")
+                or entry.get("snapshot_price")
+                or _quote(entry["symbol"])
+            )
+            if fill_price is None:
+                print(f"  [sweep] {entry['id']}: partial fill needs a price; will retry")
+                continue
+            updated = J.mark_executed(
+                entry["id"],
+                fill_price=fill_price,
+                filled_qty=filled_qty,
+                broker_order_id=entry.get("broker_order_id"),
+                broker_order_state="cancelled",
+            )
+            updated = J._update(
+                entry["id"],
+                human_notes=(entry.get("human_notes", "") + f" [expiry] {reason}").strip()[:600],
+            )
+            print(f"  [sweep] {entry['id']}: expired after partial fill; "
+                  f"{filled_qty:g} shares remain as an executed position")
+        else:
+            updated = J._update(
+                entry["id"],
+                status="unfilled",
+                broker_order_state="cancelled" if order_id else "not_submitted",
+                filled_qty=0,
+                human_notes=(entry.get("human_notes", "") + f" [expiry] {reason}").strip()[:600],
+            )
+            print(f"  [sweep] {entry['id']}: expired unfilled; proposal closed")
+        if updated:
+            changed.append(updated)
+    return changed
+
+
 def _update_playbook(entry: dict) -> None:
     """Deterministic trial-stat update + graduation/retirement rule, if this
     entry came from a registered hypothesis."""
@@ -230,7 +367,9 @@ def _resolve_predictions() -> None:
     NLP/LLM involved. Non-price predictions are resolved by reflect.py
     (web_search + justification) or overridden via advisor.py's /resolve."""
     from predictions import PredictionStore
-    resolved = PredictionStore().resolve_price_predictions(_quote)
+    store = PredictionStore()
+    resolved = store.resolve_price_predictions(_quote)
+    resolved += store.resolve_committee_verdicts(_quote)
     for r in resolved:
         print(f"  [sweep] prediction {r['id']} resolved: outcome={r['outcome']} "
               f"brier={r['brier']}")
@@ -244,6 +383,7 @@ def run(*, sim_only: bool = False) -> list[dict]:
     for f in integrity.audit(J):
         print(f"  [sweep] [integrity] excluded {f['id']} {f['symbol']}: {f['reason']}")
 
+    expire_unfilled_orders(sim_only=sim_only)
     if not sim_only:
         reconcile()
 

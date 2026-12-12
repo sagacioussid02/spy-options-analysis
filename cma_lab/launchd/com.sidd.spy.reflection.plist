@@ -11,20 +11,22 @@
         <string>/Users/siddharthshankar/workspace/spy/cma_lab/run_reflection.sh</string>
     </array>
 
-    <!-- Weekly: Friday (Weekday 5) at 16:30 LOCAL, after the 4pm ET close. -->
+    <!-- Mon-Fri 14:30 local (MDT) = 16:30 ET, 30 min after the US close. -->
     <key>StartCalendarInterval</key>
-    <dict>
-        <key>Weekday</key><integer>5</integer>
-        <key>Hour</key><integer>16</integer>
-        <key>Minute</key><integer>30</integer>
-    </dict>
+    <array>
+        <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>14</integer><key>Minute</key><integer>30</integer></dict>
+        <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>14</integer><key>Minute</key><integer>30</integer></dict>
+        <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>14</integer><key>Minute</key><integer>30</integer></dict>
+        <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>14</integer><key>Minute</key><integer>30</integer></dict>
+        <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>14</integer><key>Minute</key><integer>30</integer></dict>
+    </array>
 
     <key>RunAtLoad</key>
     <false/>
 
     <key>StandardOutPath</key>
-    <string>/Users/siddharthshankar/workspace/spy/cma_lab/briefings/reflection.out.log</string>
+    <string>/Users/siddharthshankar/workspace/spy/cma_lab/briefings/reflection.launchd.out.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/siddharthshankar/workspace/spy/cma_lab/briefings/reflection.err.log</string>
+    <string>/Users/siddharthshankar/workspace/spy/cma_lab/briefings/reflection.launchd.err.log</string>
 </dict>
 </plist>

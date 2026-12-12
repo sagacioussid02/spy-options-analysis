@@ -19,7 +19,13 @@ if str(_CMA_LAB_DIR) not in sys.path:
     sys.path.insert(0, str(_CMA_LAB_DIR))
 
 from engine import fetch_earnings, fetch_history, run_backtest, summarize  # noqa: E402
-from strategies import NEEDS_EARNINGS, NEEDS_REFERENCE, STRATEGIES  # noqa: E402
+from strategies import (  # noqa: E402
+    DISABLED_STRATEGIES,
+    DISABLED_STRATEGY_REASONS,
+    NEEDS_EARNINGS,
+    NEEDS_REFERENCE,
+    STRATEGIES,
+)
 
 _RULE_TEXT = {
     "trend_follow": "EMA9>EMA21, price>VWAP20, RSI14 in 50-70. Target 1.5xATR, "
@@ -124,6 +130,11 @@ def main() -> None:
 
     rows = []
     results = {}
+    if DISABLED_STRATEGIES:
+        print("Disabled strategies (retained for reproducible research only):")
+        for name in sorted(DISABLED_STRATEGIES):
+            print(f"  {name}: {DISABLED_STRATEGY_REASONS[name]}")
+        print()
     for name, fn in STRATEGIES.items():
         if name in NEEDS_REFERENCE and "sector" not in reference:
             print(f"  skipping {name}: no sector reference available")

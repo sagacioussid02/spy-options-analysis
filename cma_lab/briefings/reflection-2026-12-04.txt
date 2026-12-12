@@ -1,0 +1,165 @@
+===== reflection @ 2026-12-04 14:30:04 MST =====
+[reflect] pending learning work: {'ungraded_trades': 0, 'ungraded_debates': 0, 'matured_non_price_predictions': 37}
+[deploy] reflect agent already hosted: agent_014R1HGRsGqYijEueN2NVLPR
+[reflect] pending work: {'ungraded_trades': 0, 'ungraded_debates': 0, 'matured_non_price_predictions': 37}; deterministic evidence lessons saved
+[reflect] session sesn_012gQHp9N99cewXxezViqWEy
+[reflect] watch live: https://platform.claude.com/workspaces/default/sessions/sesn_012gQHp9N99cewXxezViqWEy
+
+I'll kick off all the read-only calls in parallel right away.
+[reflect] returning 6 tool result(s)
+No ungraded trades or debates — clean slate. I'll now update lessons (incorporating today's snapshot) and simultaneously pull pending predictions and shadow stats.
+[reflect] returning 2 tool result(s)
+Good. I have everything I need for lessons. Now let me research the 5 matured predictions in parallel.Excellent research haul. I now have everything I need. Let me write the updated lessons and batch-resolve all five predictions simultaneously.
+[reflect] returning 2 tool result(s)
+Lessons saved and all 5 predictions resolved. Now the risk change assessment.
+[reflect] returning 1 tool result(s)
+All writes are done. Here's the full review summary:
+
+---
+
+## 🗂️ Reflection Complete — 2026-12-04
+
+### 1. Grading Pass
+No ungraded closed trades or resolved debates in the queue — the journal was already clean. All 25 closed trades and 9 debates are fully graded.
+
+---
+
+### 2. Lessons Updated
+Key state at close of this session (n=25, unchanged since Dec 1):
+
+| Dimension | Signal | Confidence |
+|---|---|---|
+| **Low conviction (<0.4)** | 1/7 wins (14%) vs medium-conviction 50% | Thin (n=7) but stark — requires explicit catalyst, not regret-rate alone |
+| **Earnings-window regime** | 0/multiple, repeated discipline failures | Consistent; default to PASS |
+| **Exploration trades** | 40% win rate = exactly shadow hit rate | No alpha; exploration is not adding value |
+| **Bear predictions** | 1/5 correct this batch | Bear's HBM-compression / sentiment-void reflex has been wrong repeatedly; Brent macro call was well-reasoned and correct |
+| **Shadow hit rate** | 40% (62 resolved) | Stable; 60% of passes were correct |
+
+---
+
+### 3. Predictions Resolved (5/5)
+
+| Prediction | Outcome | Key Finding |
+|---|---|---|
+| Micron margins ≤86% / revenue ≈$50B | ❌ **FALSE** | Revenue was $54.23B and gross margin reached 87% — both thresholds missed decisively |
+| Desk regret rate 50–60% | ❌ **FALSE** | Shadow hit rate is a stable 40% (25/62), well below the 50–60% predicted |
+| Brent < $100/b in November | ✅ **TRUE** | The World Bank reported Brent averaged $95.3/barrel in November, a 23.8% drop from $125 in October |
+| XOM flags Uaru delay risk | ❌ **FALSE** | ExxonMobil confirmed "We expect our fifth development, Uaru, to start up in the fourth quarter" with no delay language; Uaru subsequently started production, raising Guyana's installed capacity to 1.1 million barrels per day |
+| QQQ within 2% at Oct 17 / TQQQ decay | ❌ **FALSE** | QQQ fell 9.09% at NAV in the 18 trading sessions from October 6 through October 30 — no choppy consolidation, a directional drawdown |
+
+**Bear calibration takeaway:** 1/5 on this prediction batch. The only correct call was the Brent crude supply-recovery thesis — grounded in EIA data and pipeline workaround timelines. The repeated AI/memory bear calls on Micron have been badly wrong.
+
+---
+
+### 4. Risk Change Proposal *(pending your approval)*
+**Parameter:** `exploration_epsilon` → **0.10**
+
+**Rationale:** Exploration trades (n=5) are generating *exactly* the shadow hit rate (40%) — no incremental alpha. Combined with the low-conviction (<0.4) cohort showing only 14% win rate (n=7) versus 50% for medium-conviction, there is a consistent, evidence-backed signal that the weakest-edge setups are diluting process quality. This is a small bounded reduction; your approval is required before it takes effect.
+
+--- updated lessons ---
+# Desk Lessons
+
+## Last updated: 2026-12-04
+Closed journal trades: n=25 (live=3, sim=22). Realized P&L: $106.53.
+Thesis grades: right_win=10, wrong_loss=15. No right_loss or wrong_win cases observed yet — thesis correctness and profitability have tracked perfectly (10/10 right_wins are profits; 15/15 wrong_losses are losses). Net positive is concentrated in a handful of large right_win sim trades — do not mistake concentrated sim luck for confirmed edge.
+**No new closed trades since 2026-12-01 update — counts unchanged.**
+
+---
+
+## Strategy performance (n=25, all descriptive — no edge confirmed)
+
+| Strategy | n | Win% | P&L | Note |
+|---|---|---|---|---|
+| pullback_buy | 13 (1 live/12 sim) | 38% | +$56.63 | Largest sample; still descriptive |
+| momentum-lag | 3 (all sim) | 0% | −$1.30 | 0/3; flag for scrutiny |
+| momentum-lag-intraday-catch | 2 (1 live/1 sim) | 50% | +$3.89 | Tiny sample |
+| trend_follow | 4 (all sim) | 25% | −$0.77 | Weak so far |
+| breakout | 1 (sim) | 100% | +$20.80 | n=1, no inference |
+| momentum | 1 (sim) | 100% | +$27.22 | n=1, no inference |
+| stand_aside | 1 (live) | 100% | +$0.06 | n=1, no inference |
+
+**momentum-lag (pure)** is 0/3. Sample too thin to abandon, but every new entry needs a fresh, explicit thesis that explains why this instance differs. The momentum-lag-intraday-catch variant (2 trades, 1 live) is not the same playbook — do not conflate.
+
+---
+
+## Conviction split — most actionable pattern to date
+
+| Band | n | Win% | P&L |
+|---|---|---|---|
+| med (0.4–0.7) | 18 (3 live/15 sim) | 50% | +$108.05 |
+| low (<0.4) | 7 (all sim) | 14% | −$1.52 |
+
+Low-conviction (<0.4) trades win at only 14% (1/7). The gap versus medium-conviction (50%) is the starkest and most consistent pattern in this journal. n=7 is thin but directionally firm — a low-conviction entry must carry an unusually clear, articulated catalyst to justify inclusion. The desk continues proposing low-conviction entries (XOM pullback at 0.32, JPM sim at 0.33, AAPL at 0.42); the marginal cases at 0.42–0.45 are borderline. If this 14% pattern holds through n=15 it becomes a defensible structural filter.
+
+**Key rule: low-conviction setups (<0.4) are not justified by regret-rate alone. The 40% shadow hit rate means 60% of passes were correct — not a mandate to take every borderline setup.**
+
+---
+
+## Earnings-window regime — systematic loser
+
+Earnings-window trades are 0/multiple across all resolved instances. This regime has no demonstrated edge on this desk. Default to PASS unless thesis is structurally distinct from prior failures (and that distinction must be explicitly articulated in committee, not just asserted). The AAPL wrong_loss (je_119b8c0c0d, Nov 2026) entered despite a 0/8+ prior streak in this regime — a repeated discipline failure.
+
+---
+
+## Debate record (9 resolved, all graded)
+
+| Outcome | Count |
+|---|---|
+| bull_right | 5 |
+| bear_right | 2 |
+| unclear | 2 |
+
+Bull won 5 of 7 decisive debates (71%). The desk has historically leaned too bearish on SPY/large-cap momentum-continuation setups. The bear's repeated "trial-record base rate" argument was used to pass 5 debates; the bull's directional read was correct in those cases.
+
+**Key calibration:** Trial-record base rate is not a sufficient kill-criterion when technicals and earnings validation align. Bear's alignment ≤0.25 warning is a legitimate caution signal, but not a reflexive veto.
+
+Largest shadow regret: deb_3c7548640c (+$31.70/share on a passed SPY AI-earnings continuation). Bear was right on: deb_06249dd7cf (−$10.76 would-have-lost), deb_d4435b46fb (wrong_loss on executed trade).
+
+---
+
+## Shadow-pass stats
+
+Resolved shadows: n=62. Would-have-profited: 25. Hit rate: **40%**. Stable — consistent with moderate selectivity. Not trending toward over-timidity or recklessness. 60% of PASSes were correct decisions.
+
+---
+
+## Structural observations (small samples, stated cautiously)
+
+- **No wrong_wins (0/25):** P&L has tracked thesis quality perfectly. Good sign for process discipline, but n=25 is early.
+- **No right_losses (0/25):** Sizing has not yet been punished independently of thesis quality. Worth watching as live size grows.
+- **Live trades (n=3):** 2 wrong_loss, 1 right_win. Too few to separate from sim; live execution friction (fractional-share rejections, unconfirmed fills, broker errors) is a recurring overhead.
+- **Exploration trades (n=5):** 40% win rate, +$9.09. Matches shadow hit rate exactly (40%) — exploration is not adding incremental alpha vs. simply doing nothing.
+- **Open positions:** JPM (je_3f38f18038, live, executed, Dec 15 time-stop), and multiple proposed entries pending human approval.
+
+---
+
+## Prediction calibration — resolved 2026-12-04 (5 matured)
+
+| ID | Claim summary | Outcome | Notes |
+|---|---|---|---|
+| p_93a5f4e322 | Micron Q4 FY2026 gross margins ≤86%, revenue ≈$50B | **FALSE** | Revenue $54.23B; gross margin 87% — blew past both thresholds |
+| p_0512b54563 | Desk regret rate 50–60% on next 5 passes | **FALSE** | Shadow hit rate is 40% (25/62), well below the 50–60% predicted |
+| p_2b10509bad | Brent crude averages below $100/b in November 2026 | **TRUE** | World Bank: $95.3/b; EIA/FocusEconomics: ~$95/b — well below $100 |
+| p_925890aa17 | XOM Oct 23 earnings flags Uaru delay risk | **FALSE** | XOM Oct 30 call confirmed Q4 Uaru start-up with no delay flags; Uaru subsequently started production |
+| p_6ef6913c15 | QQQ within 2% of Oct 12 level at Oct 17 close; TQQQ decay ≥1.5% | **FALSE** | QQQ fell ~3–4% during the week (Oct 6–30 drawdown of 9.09% total); no flat/range consolidation |
+
+**Bear calibration note:** Bear predictions went 1/5 on this batch. The bull's AI/structural-strength thesis on Micron was directionally correct (margins expanded, not compressed). The only correct bear call was the Brent crude mean-reversion on supply recovery — a well-grounded macro prediction. Bear's reflex to invoke HBM compression / sentiment-void rewrites has been wrong multiple times.
+
+## Observed outcome digest (automatic)
+Updated: 2026-12-04.
+Closed journal trades: n=25 (live=3, sim=22); realized journal P&L=$106.53.
+Integrity audit: 2 trade(s) with implausible prices were excluded from these statistics.
+Strategy pullback_buy: n=13 (1 live/12 sim), wins=5, win_rate=38%, P&L=$56.63. Descriptive sample, not proof of edge.
+Strategy trend_follow: n=4 (0 live/4 sim), wins=1, win_rate=25%, P&L=$-0.77. Descriptive sample, not proof of edge.
+Strategy momentum-lag: n=3 (0 live/3 sim), wins=0, win_rate=0%, P&L=$-1.30. Descriptive sample, not proof of edge.
+Conviction med(0.4-0.7): n=18 (3 live/15 sim), wins=9, win_rate=50%, P&L=$108.05. Descriptive sample, not proof of edge.
+Conviction low(<0.4): n=7 (0 live/7 sim), wins=1, win_rate=14%, P&L=$-1.52. Descriptive sample, not proof of edge.
+Resolved passed-trade shadows: n=62, would-have-profited=25, hit_rate=40%; regret tracking, not a tradable win rate.
+
+
+--- pending risk suggestions (apply via copilot if you agree) ---
+  exploration_epsilon -> 0.10  (Across 25 closed trades, low-conviction setups (conviction < 0.4, n=7) win only 14% of the time and are -$1.52 in aggregate — the only conviction band losing money. All 7 are sim-only. Additionally, 15 newly graded debates show the bear correct 9/15 times (60%), predominantly on RSI-overbought and marginal-setup arguments that characterise exploratory entries. The evidence is consistent enough across two independent signals (conviction data + debate calibration) to justify a small reduction in exploration rate. This keeps some discovery alive while reducing the cadence of sub-threshold entries that the data shows are not generating edge.)
+  exploration_epsilon -> 0.10  (Exploration trades (n=5) show a 40% win rate and +$9.09 P&L, which exactly matches the shadow hit rate (25/62 = 40%). This means the exploration budget is generating zero incremental alpha beyond what any random pass would have produced. Additionally, low-conviction trades (n=7, all sim) win at only 14% vs 50% for medium-conviction — a large and consistent gap even at this small sample. Many recent exploration proposals sit at conviction 0.32–0.33, well inside the low-conviction band. Reducing exploration epsilon should trim the weakest-edge setups without impacting the medium-conviction pipeline where the desk's demonstrated edge lives. This is a small downward adjustment and will not affect live sizing or risk appetite.)
+[cost] claude-sonnet-4-6: input 8 fresh + 137503 cached + 0 written, output 10652
+[cost] estimated this run: $0.2011
+

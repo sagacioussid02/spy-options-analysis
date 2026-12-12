@@ -1,28 +1,27 @@
 {
   "overall": {
-    "positive_count": 3,
-    "negative_count": 2,
-    "headline_score": 0.6,
+    "positive_count": 1,
+    "negative_count": 1,
+    "headline_score": 0.5,
     "blended_positive": 1,
     "blended_negative": 0,
     "blended_score": 1.0
   },
   "top_headlines": [
-    "Over 30 CEOs scored an invite to the US-China state dinner \u2014 and these 4 got a spot at the head table",
-    "Apple Stock Approaches Buy Point Following Launch Of New iPhone, New CEO",
-    "Apple (NASDAQ:AAPL) Stands Out as a Quality Investing Candidate Despite Premium Valuation",
-    "Block Expands Square and Cash App's Reach With Apple & Workday Deals",
-    "Apple: Why I'm Betting Against This Valuable Company (Rating Downgrade)"
+    "VUG Is Down 16%. How Bad Were Past Falls?",
+    "This Week In Cloud AI - Surge In AI Demand Benefits io.net's Flexible GPU Solutions",
+    "Elon Musk raises red flag just hours after Apple, Google and Microsoft team up on joint statement: \u2018No longer secure\u2019",
+    "What's Going On With Apple Stock Friday?",
+    "These 9 crowded \u2019quality havens\u2019 are exposed to a bond rotation: BofA\u2019s Hartnett"
   ],
   "by_stock": {
     "Apple": {
       "headline_score": 0.5,
       "headline_sentiment": "neutral",
-      "mentions": 4,
+      "mentions": 2,
       "recent_headlines": [
-        "Apple (NASDAQ:AAPL) Stands Out as a Quality Investing Candidate Despite Premium Valuation",
-        "Block Expands Square and Cash App's Reach With Apple & Workday Deals",
-        "Apple: Why I'm Betting Against This Valuable Company (Rating Downgrade)"
+        "Elon Musk raises red flag just hours after Apple, Google and Microsoft team up on joint statement: \u2018No longer secure\u2019",
+        "What's Going On With Apple Stock Friday?"
       ],
       "direct_finbert": {
         "stock": "AAPL",
@@ -38,18 +37,18 @@
         }
       },
       "blended": {
-        "blended_score": 0.525,
+        "blended_score": 0.534,
         "blended_sentiment": "positive",
         "sources": [
           "headlines",
           "direct_finbert"
         ],
         "weights": {
-          "headlines": 0.5,
-          "direct_finbert": 0.5
+          "headlines": 0.33,
+          "direct_finbert": 0.67
         },
-        "headline_contribution": 0.251,
-        "finbert_contribution": 0.275
+        "headline_contribution": 0.167,
+        "finbert_contribution": 0.367
       }
     }
   },

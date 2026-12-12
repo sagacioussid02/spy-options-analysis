@@ -19,7 +19,7 @@ import json
 import re
 import uuid
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -56,6 +56,13 @@ class Prediction:
     resolution_note: str = ""
     resolved_at: Optional[str] = None
     brier: Optional[float] = None
+    kind: str = "forecast"
+    verdict: Optional[str] = None       # propose | pass
+    entry_reference_price: Optional[float] = None
+    horizon_sessions: Optional[int] = None
+    engine_score: Optional[float] = None
+    grade: Optional[str] = None         # hit | partial | miss
+    resolution_quote: Optional[float] = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -146,6 +153,102 @@ class PredictionStore:
         self._save(entries)
         return p.to_dict()
 
+    def log_committee_verdict(
+        self, *,
+        debate: dict,
+        journal_entry: Optional[dict] = None,
+        shadow_entry: Optional[dict] = None,
+    ) -> Optional[dict]:
+        """Host-record the PM verdict even when the model logged no forecast."""
+        decision = debate.get("pm_decision") or {}
+        verdict = str(decision.get("decision") or "").lower()
+        if verdict not in ("propose", "pass"):
+            return None
+        existing = next(
+            (
+                entry for entry in self._load()
+                if entry.get("kind") == "committee_verdict"
+                and entry.get("debate_id") == debate.get("id")
+            ),
+            None,
+        )
+        if existing:
+            return existing
+
+        engine_snapshot = debate.get("engine_snapshot")
+        if isinstance(engine_snapshot, str):
+            try:
+                engine_snapshot = json.loads(engine_snapshot)
+            except (json.JSONDecodeError, TypeError):
+                engine_snapshot = {}
+        engine_snapshot = engine_snapshot if isinstance(engine_snapshot, dict) else {}
+        entry_strategy = engine_snapshot.get("entry_strategy") or {}
+        market_conditions = engine_snapshot.get("market_conditions") or {}
+        source = journal_entry or shadow_entry or {}
+        symbol = str(source.get("symbol") or debate.get("ticker") or "SPY").upper()
+        reference = (
+            source.get("fill_price")
+            or source.get("entry_price")
+            or source.get("entry_reference_price")
+            or source.get("limit_price")
+            or source.get("snapshot_price")
+            or entry_strategy.get("current_entry")
+            or entry_strategy.get("recommended_entry")
+            or market_conditions.get("spy_price")
+        )
+        try:
+            reference = float(reference)
+        except (TypeError, ValueError):
+            return None
+        if reference <= 0:
+            return None
+        side = str(source.get("side") or "buy").lower()
+        horizon_sessions = int(source.get("horizon_sessions") or 5)
+        exit_plan = source.get("exit_plan") or (
+            (debate.get("bull_case") or {}).get("suggested_trade") or {}
+        ).get("exit_plan") or {}
+        horizon_date = str(exit_plan.get("time_stop") or "").strip()
+        try:
+            horizon = date.fromisoformat(horizon_date)
+        except ValueError:
+            horizon = datetime.now(timezone.utc).date() + timedelta(
+                days=max(1, horizon_sessions * 2)
+            )
+        probability = float(
+            source.get("conviction")
+            or (debate.get("bull_case") or {}).get("confidence")
+            or 0.55
+        )
+        probability = max(0.05, min(0.95, probability))
+        claim = (
+            f"PM {verdict} on {symbol} at ${reference:.2f}; "
+            f"{'the setup should produce >=0.5% edge' if verdict == 'propose' else 'the setup should not produce >=0.5% edge'} "
+            f"within {horizon_sessions} sessions."
+        )
+        prediction = Prediction(
+            id="p_" + uuid.uuid4().hex[:10],
+            created_at=_now(),
+            persona="pm",
+            claim=claim,
+            probability=probability,
+            category="price",
+            horizon_date=horizon.isoformat(),
+            basis=str(decision.get("reason") or source.get("thesis") or "PM verdict"),
+            debate_id=debate.get("id"),
+            symbol=symbol,
+            level=reference,
+            direction="above" if side != "sell" else "below",
+            kind="committee_verdict",
+            verdict=verdict,
+            entry_reference_price=reference,
+            horizon_sessions=horizon_sessions,
+            engine_score=engine_snapshot.get("final_score"),
+        )
+        entries = self._load()
+        entries.append(prediction.to_dict())
+        self._save(entries)
+        return prediction.to_dict()
+
     def get(self, pred_id: str) -> Optional[dict]:
         return next((e for e in self._load() if e["id"] == pred_id), None)
 
@@ -181,6 +284,8 @@ class PredictionStore:
         for e in self.matured():
             if e["category"] != "price":
                 continue
+            if e.get("kind") == "committee_verdict":
+                continue
             quote = quote_fn(e["symbol"])
             if quote is None:
                 continue
@@ -188,6 +293,69 @@ class PredictionStore:
             note = f"auto-resolved from quote {quote:g} vs level {e['level']:g} ({e['direction']})"
             resolved.append(self.resolve(e["id"], outcome=outcome, note=note))
         return resolved
+
+    def resolve_committee_verdicts(self, quote_fn) -> list[dict]:
+        """Score PM propose/pass records from the terminal price path."""
+        resolved = []
+        for entry in self.matured():
+            if entry.get("kind") != "committee_verdict":
+                continue
+            quote = quote_fn(entry["symbol"])
+            reference = float(entry.get("entry_reference_price") or entry["level"])
+            if quote is None or reference <= 0:
+                continue
+            move = (float(quote) - reference) / reference
+            if entry.get("direction") == "below":
+                move = -move
+            if entry.get("verdict") == "pass":
+                grade = "hit" if move <= -0.005 else "partial" if move < 0.005 else "miss"
+            else:
+                grade = "hit" if move >= 0.005 else "partial" if move > -0.005 else "miss"
+            target = {"hit": 1.0, "partial": 0.5, "miss": 0.0}[grade]
+            items = self._load()
+            target_entry = next(e for e in items if e["id"] == entry["id"])
+            target_entry.update(
+                resolved=True,
+                outcome=grade == "hit",
+                resolution_note=(
+                    f"committee verdict scored from {quote:g} vs reference "
+                    f"{reference:g} ({move:+.2%})"
+                ),
+                resolution_quote=float(quote),
+                resolved_at=_now(),
+                grade=grade,
+                brier=round((float(entry["probability"]) - target) ** 2, 4),
+            )
+            self._save(items)
+            resolved.append(target_entry)
+        return resolved
+
+    def verdict_scorecard(self) -> dict:
+        """Per-persona hit/miss/partial tally for all resolved forecasts."""
+        scorecard = {}
+        for entry in self._load():
+            if not entry.get("resolved"):
+                continue
+            grade = entry.get("grade")
+            if grade not in ("hit", "partial", "miss"):
+                grade = "hit" if entry.get("outcome") else "miss"
+            persona = str(entry.get("persona") or "unknown").lower()
+            tally = scorecard.setdefault(
+                persona, {"n": 0, "hit": 0, "partial": 0, "miss": 0, "weight": 1.0}
+            )
+            tally["n"] += 1
+            tally[grade] += 1
+        for tally in scorecard.values():
+            score = (
+                tally["hit"] + 0.5 * tally["partial"]
+            ) / tally["n"] if tally["n"] else 0.5
+            tally["score"] = round(score, 4)
+            if tally["n"] >= 20:
+                tally["weight"] = round(max(0.35, min(1.25, 0.5 + score)), 2)
+            tally["hit_rate"] = round(
+                tally["hit"] / tally["n"], 4
+            ) if tally["n"] else None
+        return scorecard
 
     def calibration_table(self) -> dict:
         """Mean Brier score per persona x category, with sample counts — lower

@@ -23,6 +23,7 @@ Prereq: you must already have created a Robinhood agentic trading account
 from __future__ import annotations
 
 import base64
+import errno
 import hashlib
 import json
 import secrets
@@ -37,7 +38,8 @@ from pathlib import Path
 MCP_URL = "https://agent.robinhood.com/mcp/trading"
 AS_METADATA_URL = "https://agent.robinhood.com/.well-known/oauth-authorization-server"
 REDIRECT_PORT = 8765
-REDIRECT_URI = f"http://localhost:{REDIRECT_PORT}/callback"
+REDIRECT_PATH = "/callback"
+DEFAULT_REDIRECT_URI = f"http://localhost:{REDIRECT_PORT}{REDIRECT_PATH}"
 SCOPE = "internal"
 ENV_PATH = Path(__file__).parent / ".env"
 
@@ -57,11 +59,11 @@ def discover() -> dict:
     return _http_json(AS_METADATA_URL)
 
 
-def register_client(registration_endpoint: str) -> str:
+def register_client(registration_endpoint: str, redirect_uri: str) -> str:
     print(f"[2/4] registering a client (DCR): {registration_endpoint}")
     body = json.dumps({
         "client_name": "spy-cma-lab",
-        "redirect_uris": [REDIRECT_URI],
+        "redirect_uris": [redirect_uri],
         "grant_types": ["authorization_code", "refresh_token"],
         "response_types": ["code"],
         "token_endpoint_auth_method": "none",
@@ -106,40 +108,49 @@ class _CallbackHandler(BaseHTTPRequestHandler):
         pass
 
 
-def authorize(authorization_endpoint: str, client_id: str) -> tuple[str, str]:
+def _create_callback_server(preferred_uri: str | None = None) -> tuple[HTTPServer, str]:
+    preferred_uri = preferred_uri or DEFAULT_REDIRECT_URI
+    parsed = urllib.parse.urlparse(preferred_uri)
+    if parsed.scheme != "http" or parsed.hostname != "localhost" or parsed.path != REDIRECT_PATH:
+        raise ValueError("Stored OAuth redirect URI is not a supported localhost callback URI.")
+    preferred_port = parsed.port or REDIRECT_PORT
+    try:
+        server = HTTPServer(("localhost", preferred_port), _CallbackHandler)
+    except OSError as exc:
+        if getattr(exc, "errno", None) != errno.EADDRINUSE:
+            raise
+        server = HTTPServer(("localhost", 0), _CallbackHandler)
+    port = server.server_address[1]
+    redirect_uri = f"http://localhost:{port}{REDIRECT_PATH}"
+    return server, redirect_uri
+
+
+def authorize(authorization_endpoint: str, client_id: str,
+              redirect_uri: str, server: HTTPServer) -> tuple[str, str]:
+    _captured.clear()
     verifier, challenge = make_pkce()
     state = secrets.token_urlsafe(16)
     url = authorization_endpoint + "?" + urllib.parse.urlencode({
         "response_type": "code",
         "client_id": client_id,
-        "redirect_uri": REDIRECT_URI,
+        "redirect_uri": redirect_uri,
         "scope": SCOPE,
         "state": state,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
         "resource": MCP_URL,
     })
-    try:
-        server = HTTPServer(("localhost", REDIRECT_PORT), _CallbackHandler)
-    except OSError as exc:
-        if getattr(exc, "errno", None) == 48:
-            raise SystemExit(
-                f"OAuth callback port {REDIRECT_PORT} is already in use. "
-                "This OAuth client is registered with that exact redirect URI, "
-                "so temporarily stop the process listening there, then rerun "
-                "this command."
-            ) from None
-        raise
-
     print(f"[3/4] opening browser to authorize:\n      {url}")
     print("      (waiting for Robinhood to redirect back to localhost — finish "
           "funding/authorizing in the browser; this will keep waiting)")
     webbrowser.open(url)
     # Keep serving until we actually capture the code (or an error). This ignores
     # stray hits to the callback port (favicon, prefetch) that aren't /callback.
-    while _captured.get("code") is None and _captured.get("error") is None:
-        server.handle_request()
-    server.server_close()
+    try:
+        while _captured.get("code") is None and _captured.get("error") is None:
+            server.handle_request()
+    finally:
+        server.server_close()
 
     if _captured.get("error"):
         raise SystemExit(f"Authorization error: {_captured['error']}")
@@ -151,12 +162,13 @@ def authorize(authorization_endpoint: str, client_id: str) -> tuple[str, str]:
     return code, verifier
 
 
-def exchange(token_endpoint: str, client_id: str, code: str, verifier: str) -> dict:
+def exchange(token_endpoint: str, client_id: str, code: str, verifier: str,
+             redirect_uri: str) -> dict:
     print(f"[4/4] exchanging code for tokens: {token_endpoint}")
     data = urllib.parse.urlencode({
         "grant_type": "authorization_code",
         "code": code,
-        "redirect_uri": REDIRECT_URI,
+        "redirect_uri": redirect_uri,
         "client_id": client_id,
         "code_verifier": verifier,
         "resource": MCP_URL,
@@ -191,13 +203,19 @@ def main() -> None:
     )
 
     meta = discover()
-    client_id = lab_env("ROBINHOOD_CLIENT_ID")
-    if client_id:
+    existing_client_id = lab_env("ROBINHOOD_CLIENT_ID")
+    saved_redirect_uri = lab_env("ROBINHOOD_REDIRECT_URI", DEFAULT_REDIRECT_URI)
+    server, redirect_uri = _create_callback_server(saved_redirect_uri)
+    if existing_client_id and redirect_uri == saved_redirect_uri:
         print("[2/4] reusing the existing OAuth client registration")
+        client_id = existing_client_id
     else:
-        client_id = register_client(meta["registration_endpoint"])
-    code, verifier = authorize(meta["authorization_endpoint"], client_id)
-    tok = exchange(meta["token_endpoint"], client_id, code, verifier)
+        if existing_client_id:
+            print("[oauth] prior callback port is occupied; registering a client for a free callback port")
+        client_id = register_client(meta["registration_endpoint"], redirect_uri)
+    code, verifier = authorize(meta["authorization_endpoint"], client_id,
+                               redirect_uri, server)
+    tok = exchange(meta["token_endpoint"], client_id, code, verifier, redirect_uri)
 
     access = tok.get("access_token")
     refresh = tok.get("refresh_token")
@@ -211,6 +229,7 @@ def main() -> None:
 
     update_env({
         "ROBINHOOD_CLIENT_ID": client_id,
+        "ROBINHOOD_REDIRECT_URI": redirect_uri,
         "ROBINHOOD_ACCESS_TOKEN": access,
         "ROBINHOOD_REFRESH_TOKEN": refresh or "",
         "ROBINHOOD_TOKEN_EXPIRES_AT": expires_at,

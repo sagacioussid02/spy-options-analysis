@@ -1,0 +1,31 @@
+===== reflection @ 2026-12-11 14:32:37 MST =====
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/reflect.py", line 759, in <module>
+    main()
+    ~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/reflect.py", line 732, in main
+    counts = pending_learning_work()
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/reflect.py", line 538, in pending_learning_work
+    ungraded_debates = sum(
+        1 for d in load_debates()
+        if not d.get("grade") and _debate_resolution(d) is not None
+    )
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/reflect.py", line 540, in <genexpr>
+    if not d.get("grade") and _debate_resolution(d) is not None
+                              ~~~~~~~~~~~~~~~~~~^^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/reflect.py", line 355, in _debate_resolution
+    se = ShadowStore().get(pm.get("shadow_id"))
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/shadow.py", line 81, in get
+    return next((e for e in self._load() if e["id"] == entry_id), None)
+                            ~~~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/shadow.py", line 55, in _load
+    return store().load("shadow", []) or []
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/store.py", line 174, in load
+    with self._psycopg.connect(self.dsn, autocommit=True) as conn:
+         ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/psycopg/connection.py", line 100, in connect
+    attempts = conninfo_attempts(params)
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/psycopg/_conninfo_attempts.py", line 55, in conninfo_attempts
+    raise last_exc
+psycopg.OperationalError: failed to resolve host 'ep-fancy-wave-avq6oj68-pooler.c-11.us-east-1.aws.neon.tech': [Errno 8] nodename nor servname provided, or not known

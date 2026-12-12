@@ -37,6 +37,19 @@ class BacktestResult:
     trades: list[Trade] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class CostModel:
+    commission_round_trip: float = 0.0
+    slippage_bps_per_side: float = 5.0
+
+    def net_prices(self, entry_price: float, exit_price: float) -> tuple[float, float]:
+        slip = self.slippage_bps_per_side / 10_000
+        return entry_price * (1 + slip), exit_price * (1 - slip)
+
+
+DEFAULT_COST_MODEL = CostModel()
+
+
 def fetch_history(ticker: str, start: str, end: str) -> list[Bar]:
     """Daily OHLCV via yfinance for an arbitrary historical range — the
     existing get_historical_spy_data() only fetches the last 3 months, not
@@ -102,11 +115,13 @@ def _exit_reason(signal: Signal, bar: Bar, days_held: int) -> Optional[str]:
 def run_backtest(strategy_fn: Callable[[StrategyContext], Optional[Signal]],
                  bars: list[Bar], *, ticker: str = "", min_lookback: int = 30,
                  reference: Optional[dict[str, list[Bar]]] = None,
-                 earnings: Optional[list[EarningsEvent]] = None) -> BacktestResult:
+                 earnings: Optional[list[EarningsEvent]] = None,
+                 evaluation_start_index: int = 0,
+                 costs: CostModel = DEFAULT_COST_MODEL) -> BacktestResult:
     reference = reference or {}
     earnings = earnings or []
     result = BacktestResult(strategy=strategy_fn.__name__, ticker=ticker)
-    i = min_lookback
+    i = max(min_lookback, evaluation_start_index)
     n = len(bars)
     while i < n - 1:  # need a next bar to fill on
         today = bars[i].date
@@ -142,15 +157,142 @@ def run_backtest(strategy_fn: Callable[[StrategyContext], Optional[Signal]],
             exit_price = bars[-1].close
             j = n - 1
 
-        pnl = exit_price - entry_price
+        net_entry, net_exit = costs.net_prices(entry_price, exit_price)
+        pnl = net_exit - net_entry - costs.commission_round_trip
         result.trades.append(Trade(
             entry_date=entry_bar.date, exit_date=exit_date,
-            entry_price=entry_price, exit_price=exit_price,
+            entry_price=net_entry, exit_price=net_exit,
             pnl=round(pnl, 4), pnl_pct=round(pnl / entry_price, 4) if entry_price else 0.0,
             exit_reason=exit_reason, rationale=signal.rationale,
         ))
         i = j + 1  # flat again from the bar after exit — no pyramiding/overlap
     return result
+
+
+def buy_hold_return(bars: list[Bar], start_index: int = 0) -> float | None:
+    if len(bars) <= start_index:
+        return None
+    first = bars[start_index].close
+    last = bars[-1].close
+    return round((last - first) / first, 4) if first else None
+
+
+def aligned_buy_hold_return(
+    bars: list[Bar], *, start_date: date, end_date: date
+) -> float | None:
+    window = [bar for bar in bars if start_date <= bar.date <= end_date]
+    return buy_hold_return(window) if window else None
+
+
+def run_walk_forward(
+    strategy_fn: Callable[[StrategyContext], Optional[Signal]],
+    bars: list[Bar],
+    *,
+    ticker: str = "",
+    min_lookback: int = 30,
+    reference: Optional[dict[str, list[Bar]]] = None,
+    earnings: Optional[list[EarningsEvent]] = None,
+    train_window: int = 252,
+    test_window: int = 63,
+    min_train_trades: int = 5,
+    costs: CostModel = DEFAULT_COST_MODEL,
+) -> dict:
+    """Rolling train/select/test replay with no evaluation-set leakage."""
+    if train_window < min_lookback or test_window <= 0:
+        raise ValueError("walk-forward windows must be positive and train_window >= min_lookback")
+    combined = BacktestResult(strategy=strategy_fn.__name__, ticker=ticker)
+    folds = []
+    split = train_window
+    while split < len(bars) - 1:
+        end = min(split + test_window, len(bars))
+        train_result = run_backtest(
+            strategy_fn,
+            bars[:split],
+            ticker=ticker,
+            min_lookback=min_lookback,
+            reference=reference,
+            earnings=earnings,
+            costs=costs,
+        )
+        train_summary = summarize(train_result)
+        selected = (
+            int(train_summary.get("n", 0)) >= min_train_trades
+            and float(train_summary.get("expectancy_per_trade") or 0) > 0
+        )
+        test_result = None
+        if selected:
+            test_result = run_backtest(
+                strategy_fn,
+                bars[:end],
+                ticker=ticker,
+                min_lookback=min_lookback,
+                reference=reference,
+                earnings=earnings,
+                evaluation_start_index=split,
+                costs=costs,
+            )
+            combined.trades.extend(test_result.trades)
+        test_summary = summarize(test_result) if test_result else {
+            "strategy": strategy_fn.__name__,
+            "ticker": ticker,
+            "n": 0,
+        }
+        folds.append({
+            "train_start": bars[0].date.isoformat(),
+            "train_end": bars[split - 1].date.isoformat(),
+            "test_start": bars[split].date.isoformat(),
+            "test_end": bars[end - 1].date.isoformat(),
+            "selected": selected,
+            "train": train_summary,
+            "test": test_summary,
+        })
+        split = end
+
+    out_of_sample = summarize(combined)
+    benchmark_start = train_window if len(bars) > train_window else len(bars) - 1
+    start_date = bars[benchmark_start].date
+    end_date = bars[-1].date
+    benchmarks = {"ticker": buy_hold_return(bars, benchmark_start)}
+    for name, series in (reference or {}).items():
+        benchmarks[name] = aligned_buy_hold_return(
+            series, start_date=start_date, end_date=end_date
+        )
+    return {
+        "result": combined,
+        "summary": out_of_sample,
+        "folds": folds,
+        "benchmarks": benchmarks,
+        "selection_rule": (
+            f"selected only when training n>={min_train_trades} and "
+            "training expectancy_per_trade>0"
+        ),
+    }
+
+
+def walk_forward_row(
+    run: dict,
+    *,
+    min_oos_trades: int = 20,
+    costs: CostModel = DEFAULT_COST_MODEL,
+) -> dict:
+    row = dict(run["summary"])
+    n = int(row.get("n", 0))
+    row.update({
+        "method": "walk_forward",
+        "insufficient_data": n < min_oos_trades,
+        "ranking_eligible": n >= min_oos_trades,
+        "minimum_oos_trades": min_oos_trades,
+        "selected_folds": sum(bool(fold["selected"]) for fold in run["folds"]),
+        "total_folds": len(run["folds"]),
+        "folds": run["folds"],
+        "benchmarks": run["benchmarks"],
+        "selection_rule": run["selection_rule"],
+        "cost_model": {
+            "commission_round_trip": costs.commission_round_trip,
+            "slippage_bps_per_side": costs.slippage_bps_per_side,
+        },
+    })
+    return row
 
 
 def summarize(result: BacktestResult) -> dict:

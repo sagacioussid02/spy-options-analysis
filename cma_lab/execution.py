@@ -117,6 +117,10 @@ def h_propose(inp: dict) -> str:
             quantity=quantity,
             entry_style=str(inp.get("entry_style", "market")).lower(),
             limit_price=(float(inp["limit_price"]) if inp.get("limit_price") not in (None, "") else None),
+            time_in_force=str(inp.get("time_in_force", "gfd")).lower(),
+            expires_at=inp.get("expires_at"),
+            order_tactic=inp.get("order_tactic"),
+            horizon_sessions=int(inp.get("horizon_sessions", 5)),
             kill_criteria=str(inp.get("kill_criteria", "")).strip(),
             exit_plan=inp.get("exit_plan") or {},
             mode=mode,
@@ -135,6 +139,7 @@ def h_propose(inp: dict) -> str:
     print(f"  │  {e.side} {e.quantity:g} {e.symbol} {e.entry_style}{limit}  "
           f"| conviction {e.conviction:.2f} | {e.strategy} / {e.regime}")
     print(f"  │  {e.thesis}")
+    print(f"  │  order_tactic: {e.order_tactic} | {e.time_in_force} expires {e.expires_at}")
     print(f"  │  kill_criteria: {e.kill_criteria}")
     print(f"  │  exit_plan: {e.exit_plan}")
     if note:
@@ -205,6 +210,63 @@ def _live_price(symbol: str):
         return None
 
 
+def _extract_quote(text: str) -> dict[str, float]:
+    try:
+        payload = json.loads(text)
+    except (json.JSONDecodeError, TypeError):
+        return {}
+    stack = [payload]
+    while stack:
+        current = stack.pop()
+        if isinstance(current, dict):
+            quote = {}
+            for target, keys in (
+                ("last", ("last_trade_price", "last_price", "mark_price")),
+                ("bid", ("bid_price", "bid")),
+                ("ask", ("ask_price", "ask")),
+            ):
+                for key in keys:
+                    value = _num(current.get(key))
+                    if value is not None and value > 0:
+                        quote[target] = value
+                        break
+            if quote:
+                return quote
+            stack.extend(current.values())
+        elif isinstance(current, list):
+            stack.extend(current)
+    return {}
+
+
+def _live_quote(symbol: str) -> dict[str, float]:
+    try:
+        return _extract_quote(mcp_call_tool("get_equity_quotes", {"symbols": [symbol]}))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _marketable_limit(entry: dict) -> float | None:
+    if entry.get("entry_style") != "limit" or entry.get("order_tactic") != "marketable":
+        return None
+    quote = _live_quote(entry["symbol"])
+    market_price = quote.get("ask") if entry["side"] == "buy" else quote.get("bid")
+    market_price = market_price or quote.get("last") or _live_price(entry["symbol"])
+    if market_price is None:
+        return None
+    return round(float(market_price) + (0.01 if entry["side"] == "buy" else -0.01), 2)
+
+
+def _prepare_order_price(entry: dict) -> None:
+    marketable = _marketable_limit(entry)
+    if marketable is None:
+        return
+    old = entry.get("limit_price")
+    entry["limit_price"] = marketable
+    J._update(entry["id"], limit_price=marketable)
+    print(f"  [limit] marketable re-quote {old} -> {marketable:.2f} "
+          f"for {entry['side']} {entry['symbol']}")
+
+
 def _qty_str(q) -> str:
     q = float(q)
     return str(int(q)) if q == int(q) else str(q)
@@ -218,7 +280,7 @@ def _order_args(entry: dict, include_ref: bool) -> dict:
         "side": entry["side"],
         "type": entry["entry_style"],
         "quantity": _qty_str(entry["quantity"]),
-        "time_in_force": "gfd",
+        "time_in_force": entry.get("time_in_force") or "gfd",
         "market_hours": "regular_hours",
     }
     if entry["entry_style"] == "limit" and entry.get("limit_price"):
@@ -295,6 +357,7 @@ def execute_sim(entry: dict) -> str:
     """Autonomous SIM lane: risk gate -> simulated fill -> journaled OPEN.
     No human approval step — this is what lets the desk run without a human
     in the loop, bounded only by risk_gate + affordability (same as live)."""
+    _prepare_order_price(entry)
     reason, px = _gate_and_afford(entry)
     if reason:
         return reason
@@ -310,6 +373,7 @@ def execute_sim(entry: dict) -> str:
 
 def execute_approved(entry: dict) -> str:
     """Deterministic: risk gate the EXACT approved order, then execute. No LLM."""
+    _prepare_order_price(entry)
     reason, _px = _gate_and_afford(entry)
     if reason:
         return reason
@@ -339,22 +403,19 @@ def execute_approved(entry: dict) -> str:
         except Exception as ex:  # noqa: BLE001
             return f"LIVE place failed: {ex}. Proposal stays approved (re-/approve to retry)."
         print(f"  [order] {raw[:400]}")
-        fill = _extract_price(raw) or entry.get("limit_price") or entry.get("snapshot_price")
-        mode = "LIVE"
+        outcome = _journal_live_buy(entry, raw)
+        return f"LIVE order: {outcome}"
     else:
         fill = _sim_fill_price(entry, 0)
         if fill is None:
             return "SIMULATED: limit not marketable at the current quote — no fill."
-        mode = "SIMULATED"
 
-    if mode == "SIMULATED":
-        # Never journal a paper fill as a real one: sweep places a REAL sell
-        # for any mode="live" position it finds open.
-        J._update(entry["id"], mode="sim")
-        J.open_sim(entry["id"], fill_price=float(fill), filled_qty=float(entry["quantity"]))
-    else:
-        J.mark_executed(entry["id"], fill_price=float(fill), filled_qty=float(entry["quantity"]))
-    return f"{mode} fill: {entry['quantity']:g} {entry['symbol']} @ ${float(fill):.2f}. Journaled as executed."
+    # Never journal a paper fill as a real one: sweep places a REAL sell
+    # for any mode="live" position it finds open.
+    J._update(entry["id"], mode="sim")
+    J.open_sim(entry["id"], fill_price=float(fill), filled_qty=float(entry["quantity"]))
+    return (f"SIMULATED fill: {entry['quantity']:g} {entry['symbol']} "
+            f"@ ${float(fill):.2f}. Journaled as open.")
 
 
 def _journal_live_buy(entry: dict, raw: str) -> str:
@@ -408,6 +469,7 @@ def execute_autonomous(entry: dict, *, allow_resize: bool = True) -> str:
         return "Not armed (SPY_LIVE unset) — autonomous execution skipped; proposal stays pending."
     if not ACCOUNT:
         return "No ROBINHOOD_ACCOUNT_NUMBER configured — cannot place a live order."
+    _prepare_order_price(entry)
 
     max_notional, target_notional = AUTONOMOUS_MAX_NOTIONAL, AUTONOMOUS_TARGET_NOTIONAL
     if entry.get("hypothesis_id"):

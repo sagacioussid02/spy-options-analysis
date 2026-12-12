@@ -12,32 +12,32 @@
     "holdings_analysis": 0.64
   },
   "market_conditions": {
-    "spy_price": 338.05,
+    "spy_price": 351.15,
     "trend": "BULLISH",
-    "rsi": 72.5,
-    "ema_9": 335.38,
-    "ema_21": 330.04,
-    "vwap": 321.23,
-    "vix": 15.3
+    "rsi": 52.1,
+    "ema_9": 351.11,
+    "ema_21": 350.2,
+    "vwap": 345.66,
+    "vix": 20.4
   },
   "stock_sentiment_analysis": {
     "Apple": {
       "score": 0.5,
-      "mentions": 4,
+      "mentions": 2,
       "positive": 0,
       "negative": 0
     }
   },
   "entry_strategy": {
-    "conservative_entry": 335.27,
-    "current_entry": 338.05,
-    "risky_entry": 337.48,
-    "recommended_entry": 334.53
+    "conservative_entry": 347.86,
+    "current_entry": 351.15,
+    "risky_entry": 350.76,
+    "recommended_entry": 347.86
   },
   "position_management": {
-    "size_recommendation": "MEDIUM (15-20%)",
-    "volatility_adjusted": "Moderate volatility - balanced approach",
-    "risk_per_trade": 48018.47
+    "size_recommendation": "MEDIUM-SMALL (10-15%)",
+    "volatility_adjusted": "Elevated volatility - reduce position to manage risk",
+    "risk_per_trade": 41311.76
   },
   "options_greeks": {
     "delta": 0.65,
@@ -54,10 +54,10 @@
     "impact_summary": "Mixed signals"
   },
   "risk_reward": {
-    "entry_price": 338.05,
-    "take_profit_target": 338.22,
-    "stop_loss_level": 324.49,
-    "risk_reward_ratio": "1:0.37"
+    "entry_price": 351.15,
+    "take_profit_target": 351.72,
+    "stop_loss_level": 336.49,
+    "risk_reward_ratio": "1:0.34"
   },
   "time_decay": {
     "days_to_expiry": 7,
@@ -65,15 +65,16 @@
     "theta_warning": "Moderate"
   },
   "bullish_factors": [
-    "Bullish trend (EMA-9: 335.38)",
+    "Bullish trend (EMA-9: 351.11)",
     "EMA-9 above EMA-21 (bullish cross)",
-    "Price above VWAP (bullish)"
+    "Price above VWAP (bullish)",
+    "RSI in sweet spot: 52.1 (not overbought)"
   ],
   "bearish_factors": [
-    "RSI overbought: 72.5 (pullback risk)"
+    "Elevated VIX: 20.4 (volatility risk)"
   ],
   "confidence_score": {
-    "value": 50,
+    "value": 65,
     "drivers": [
       "\u2713 Momentum gate passed"
     ]
@@ -85,18 +86,19 @@
   "recommendation": {
     "action": "BUY SMALL",
     "buy_decision": {
-      "decision": "WAIT",
-      "score": 50,
+      "decision": "BUY",
+      "score": 75,
       "reasons": [
         "Price above VWAP - bullish",
-        "Trend is bullish"
+        "Trend is bullish",
+        "RSI in sweet spot (50-70) - not overbought"
       ]
     },
     "explanation": [
       "SPY momentum is bullish (EMA + VWAP aligned)",
       "Top holdings showing divergence",
       "News sentiment is strongly positive",
-      "Volatility environment is favorable for options"
+      "Volatility is elevated - consider smaller position"
     ],
     "next_review": "Monitor momentum and sentiment daily; reassess if RSI crosses 70 or 30"
   },

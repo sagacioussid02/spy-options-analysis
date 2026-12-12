@@ -1,0 +1,27 @@
+===== reflection @ 2026-12-07 14:37:18 MST =====
+Traceback (most recent call last):
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/reflect.py", line 759, in <module>
+    main()
+    ~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/reflect.py", line 732, in main
+    counts = pending_learning_work()
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/reflect.py", line 535, in pending_learning_work
+    1 for e in J._load()
+               ~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/journal.py", line 101, in _load
+    return store().load("journal", []) or []
+           ~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/store.py", line 286, in store
+    _store = PostgresStore(dsn) if dsn else JsonFileStore()
+             ~~~~~~~~~~~~~^^^^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/store.py", line 147, in __init__
+    with self._conn() as conn:
+         ~~~~~~~~~~^^
+  File "/Users/siddharthshankar/workspace/spy/cma_lab/store.py", line 157, in _conn
+    return self._psycopg.connect(self.dsn)
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/psycopg/connection.py", line 100, in connect
+    attempts = conninfo_attempts(params)
+  File "/Users/siddharthshankar/workspace/spy/.venv/lib/python3.13/site-packages/psycopg/_conninfo_attempts.py", line 55, in conninfo_attempts
+    raise last_exc
+psycopg.OperationalError: failed to resolve host 'ep-fancy-wave-avq6oj68-pooler.c-11.us-east-1.aws.neon.tech': [Errno 8] nodename nor servname provided, or not known

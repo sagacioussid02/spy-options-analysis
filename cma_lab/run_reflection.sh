@@ -8,9 +8,14 @@ REPO="/Users/siddharthshankar/workspace/spy"
 cd "$REPO"
 mkdir -p cma_lab/briefings
 LOG="cma_lab/briefings/reflection-$(date +%Y-%m-%d).txt"
+PYTHON="$REPO/.venv/bin/python"
+if [[ "${SPY_NTFY_ENV_LOADED:-}" != "1" ]]; then
+  exec "$PYTHON" "$REPO/cma_lab/launch_env.py" /bin/bash "$0" "$@"
+fi
 
 {
+  "$PYTHON" cma_lab/run_health.py check-stale --max-age-hours 168 || true
   echo "===== reflection @ $(date '+%Y-%m-%d %H:%M:%S %Z') ====="
-  "$REPO/.venv/bin/python" cma_lab/reflect.py --if-needed
+  "$PYTHON" cma_lab/reflect.py --if-needed
   echo
 } >> "$LOG" 2>&1

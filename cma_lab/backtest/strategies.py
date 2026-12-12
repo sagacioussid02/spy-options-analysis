@@ -397,7 +397,7 @@ def post_earnings_drift(ctx: StrategyContext) -> Optional[Signal]:
     return None
 
 
-STRATEGIES = {
+ALL_STRATEGIES = {
     "trend_follow": trend_follow,
     "pullback_buy": pullback_buy,
     "breakout": breakout,
@@ -410,7 +410,31 @@ STRATEGIES = {
     "post_earnings_drift": post_earnings_drift,
 }
 
+# Disabled on 2026-12-11 after the 2023-09-01..2025-09-01 cross-sector
+# replay showed persistent negative expectancy for these setups. Keep the
+# implementations and ALL_STRATEGIES registry for reproducible research, but
+# do not expose them through the active decision/backtest registry.
+DISABLED_STRATEGIES = {
+    "anchoring_momentum",
+    "turn_of_month",
+}
+DISABLED_STRATEGY_REASONS = {
+    "anchoring_momentum": (
+        "Persistent negative P&L and expectancy across the cross-sector sample; "
+        "high win rate was overwhelmed by larger losses."
+    ),
+    "turn_of_month": (
+        "Negative aggregate expectancy, including -16.3% total return on AAPL "
+        "at a 38% win rate in the 2023-09-01..2025-09-01 baseline."
+    ),
+}
+STRATEGIES = {
+    name: strategy
+    for name, strategy in ALL_STRATEGIES.items()
+    if name not in DISABLED_STRATEGIES
+}
+
 # Strategies that need more than the primary ticker's own bars — the CLI
 # uses this to know what extra data to fetch.
-NEEDS_REFERENCE = {"relative_strength_rotation"}
-NEEDS_EARNINGS = {"post_earnings_drift"}
+NEEDS_REFERENCE = {"relative_strength_rotation"} & set(STRATEGIES)
+NEEDS_EARNINGS = {"post_earnings_drift"} & set(STRATEGIES)

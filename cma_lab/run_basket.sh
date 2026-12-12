@@ -17,15 +17,26 @@ cd "$REPO"
 mkdir -p cma_lab/briefings
 LOG="cma_lab/briefings/$(date +%Y-%m-%d).txt"
 PYTHON="$REPO/.venv/bin/python"
+if [[ "${SPY_NTFY_ENV_LOADED:-}" != "1" ]]; then
+  exec "$PYTHON" "$REPO/cma_lab/launch_env.py" /bin/bash "$0" "$@"
+fi
 export PYTHONUNBUFFERED=1
-BASKET_TIMEOUT_S=9000
+BASKET_TIMEOUT_S=10500
 ENGINE_TIMEOUT_S=600
 COMMITTEE_TIMEOUT_S=1100
 TOKEN_REFRESH_TIMEOUT_S=60
 SWEEP_TIMEOUT_S=300
+REFLECTION_TIMEOUT_S=900
 
 BASKET="${TICKER_BASKET:-$("$REPO/.venv/bin/python" -c 'import sys; sys.path.insert(0, "cma_lab"); from lab import TICKER_BASKET; print(",".join(TICKER_BASKET))')}"
 RUN_DEADLINE=$(( $(date +%s) + BASKET_TIMEOUT_S ))
+EXPECTED_TICKERS=$(awk -F',' '{print NF}' <<< "$BASKET")
+ENGINE_SUCCESSES=0
+COMMITTEE_SUCCESSES=0
+SWEEP_SUCCESS=0
+HEALTH_FINALIZED=0
+
+"$PYTHON" cma_lab/run_health.py start --log "$LOG" >/dev/null
 
 failures=0
 run_step() {
@@ -49,7 +60,7 @@ run_step() {
     fi
   fi
   echo "===== ${label} started @ $(date '+%Y-%m-%d %H:%M:%S %Z') ====="
-      if "$PYTHON" cma_lab/run_step.py "$timeout_s" "$@"; then
+  if "$PYTHON" cma_lab/run_step.py "$timeout_s" "$@"; then
     echo "===== ${label} finished: OK ====="
   else
     local status=$?
@@ -62,8 +73,21 @@ run_step() {
 
 on_exit() {
   local status=$?
+  local -a health_args
   if [[ $status -ne 0 ]]; then
     echo "===== basket process exited: ${status} @ $(date '+%Y-%m-%d %H:%M:%S %Z') =====" >> "$LOG"
+  fi
+  if (( HEALTH_FINALIZED == 0 )); then
+    health_args=(finish \
+      --expected-tickers "$EXPECTED_TICKERS" \
+      --engine-successes "$ENGINE_SUCCESSES" \
+      --committee-successes "$COMMITTEE_SUCCESSES" \
+      --failures "$(( failures + (status != 0) ))" \
+      --log "$LOG")
+    if (( SWEEP_SUCCESS )); then
+      health_args+=(--sweep-success)
+    fi
+    "$PYTHON" cma_lab/run_health.py "${health_args[@]}" >/dev/null 2>&1 || true
   fi
 }
 trap on_exit EXIT
@@ -72,7 +96,7 @@ trap on_exit EXIT
 # hosted agents never hold a stale (rotated-away) refresh token.
 {
   echo "===== basket run @ $(date '+%Y-%m-%d %H:%M:%S %Z') — basket: $BASKET ====="
-  echo "===== basket deadline: ${BASKET_TIMEOUT_S}s; per-step caps: token_refresh=${TOKEN_REFRESH_TIMEOUT_S}s engine=${ENGINE_TIMEOUT_S}s committee=${COMMITTEE_TIMEOUT_S}s sweep=${SWEEP_TIMEOUT_S}s ====="
+  echo "===== basket deadline: ${BASKET_TIMEOUT_S}s; per-step caps: token_refresh=${TOKEN_REFRESH_TIMEOUT_S}s engine=${ENGINE_TIMEOUT_S}s committee=${COMMITTEE_TIMEOUT_S}s sweep=${SWEEP_TIMEOUT_S}s reflection=${REFLECTION_TIMEOUT_S}s ====="
   run_step "Robinhood token refresh" "$TOKEN_REFRESH_TIMEOUT_S" "$PYTHON" cma_lab/refresh_token.py || true
   IFS=',' read -ra TICKERS <<< "$BASKET"
   for t in "${TICKERS[@]}"; do
@@ -85,8 +109,13 @@ trap on_exit EXIT
     echo "--- $t ---"
     # Refresh this ticker's signal without starting the read-only hosted agent.
     if run_step "$t engine" "$ENGINE_TIMEOUT_S" env TICKER="$t" "$PYTHON" spy_decision_engine/main.py; then
+      ENGINE_SUCCESSES=$((ENGINE_SUCCESSES + 1))
       echo
-      run_step "$t committee" "$COMMITTEE_TIMEOUT_S" env TICKER="$t" "$PYTHON" cma_lab/committee.py --once || true
+      if run_step "$t committee" "$COMMITTEE_TIMEOUT_S" env TICKER="$t" "$PYTHON" cma_lab/committee.py --once; then
+        COMMITTEE_SUCCESSES=$((COMMITTEE_SUCCESSES + 1))
+      else
+        true
+      fi
     else
       echo "===== $t committee skipped: engine did not finish successfully ====="
     fi
@@ -96,10 +125,16 @@ trap on_exit EXIT
   # its stop/target/time_stop, resolves shadow/prediction entries, applies
   # the sleeve topup if due.
   if [[ "${SPY_SIM_ONLY:-}" =~ ^(1|true|yes)$ ]]; then
-    run_step "position sweep (sim-only)" "$SWEEP_TIMEOUT_S" "$PYTHON" cma_lab/sweep.py --sim-only || true
+    if run_step "position sweep (sim-only)" "$SWEEP_TIMEOUT_S" "$PYTHON" cma_lab/sweep.py --sim-only; then
+      SWEEP_SUCCESS=1
+    fi
   else
-    run_step "position sweep" "$SWEEP_TIMEOUT_S" "$PYTHON" cma_lab/sweep.py || true
+    if run_step "position sweep" "$SWEEP_TIMEOUT_S" "$PYTHON" cma_lab/sweep.py; then
+      SWEEP_SUCCESS=1
+    fi
   fi
+  echo
+  run_step "outcome reflection" "$REFLECTION_TIMEOUT_S" "$PYTHON" cma_lab/reflect.py --if-needed || true
   echo
   if (( failures )); then
     echo "===== basket completed with ${failures} failed step(s); inspect this log ====="
@@ -107,6 +142,18 @@ trap on_exit EXIT
     echo "===== basket completed: all steps OK ====="
   fi
 } >> "$LOG" 2>&1
+
+HEALTH_ARGS=(finish \
+  --expected-tickers "$EXPECTED_TICKERS" \
+  --engine-successes "$ENGINE_SUCCESSES" \
+  --committee-successes "$COMMITTEE_SUCCESSES" \
+  --failures "$failures" \
+  --log "$LOG")
+if (( SWEEP_SUCCESS )); then
+  HEALTH_ARGS+=(--sweep-success)
+fi
+"$PYTHON" cma_lab/run_health.py "${HEALTH_ARGS[@]}" >/dev/null || true
+HEALTH_FINALIZED=1
 
 if (( failures )); then
   exit 1

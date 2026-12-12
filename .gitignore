@@ -17,6 +17,8 @@ cma_lab/state_backup/
 cma_lab/risk_suggestions.json
 cma_lab/lessons.md
 cma_lab/radar.json
+cma_lab/run_health.json
+cma_lab/run_status.txt
 .DS_Store
 *.pyc
 # spy_decision_engine/data/trades.json is optional to ignore - contains trade history

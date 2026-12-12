@@ -1,30 +1,30 @@
 {
-  "current_price": 338.05,
+  "current_price": 338.65,
   "daily_data": {
-    "open": 336.04,
-    "high": 338.22,
-    "low": 334.53,
-    "close": 338.05,
-    "volume": 6751365,
-    "day_range": 3.69
+    "open": 341.42,
+    "high": 342.35,
+    "low": 338.15,
+    "close": 338.65,
+    "volume": 41301200,
+    "day_range": 4.2
   },
   "technical_levels": {
-    "support": 334.53,
-    "resistance": 338.22,
-    "vwap": 321.23
+    "support": 338.15,
+    "resistance": 342.35,
+    "vwap": 345.7
   },
   "entry_prices": {
-    "conservative": 335.27,
-    "at_current": 338.05,
-    "risky": 337.48
+    "conservative": 338.99,
+    "at_current": 338.65,
+    "risky": 341.51
   },
   "position_sizing": {
-    "volatility": 15.31,
-    "position_size_pct": "MEDIUM (15-20%)",
-    "rationale": "Moderate volatility - balanced approach"
+    "volatility": 23.25,
+    "position_size_pct": "SMALL (5-10%)",
+    "rationale": "Elevated volatility - reduce position to manage risk"
   },
   "options_context": {
-    "strike": 338.05,
+    "strike": 338.65,
     "premium": 5.5,
     "bid_ask_spread": {
       "bid": 5.54,
@@ -34,10 +34,7 @@
   },
   "buy_decision": {
     "decision": "WAIT",
-    "score": 50,
-    "reasons": [
-      "Price above VWAP - bullish",
-      "Trend is bullish"
-    ]
+    "score": 0,
+    "reasons": []
   }
 }

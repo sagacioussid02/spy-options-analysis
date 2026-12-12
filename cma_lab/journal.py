@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -39,7 +39,7 @@ class JournalValidationError(ValueError):
 class JournalEntry:
     id: str
     created_at: str
-    status: str                       # proposed|approved|submitted|executed|closing|closed|rejected
+    status: str                       # proposed|approved|submitted|executed|closing|closed|rejected|unfilled
     # --- the thinking ---
     thesis: str                       # why, in plain language
     conviction: float                 # 0..1 — drives (bounded) size
@@ -51,6 +51,10 @@ class JournalEntry:
     quantity: float
     entry_style: str                  # "limit" | "market"
     limit_price: Optional[float]
+    time_in_force: str = "gfd"
+    expires_at: Optional[str] = None
+    order_tactic: str = "marketable"    # marketable | dip_buy | market
+    horizon_sessions: int = 5
     # --- falsifiability (required on every proposal — see openspec falsifiable-proposals) ---
     kill_criteria: str = ""           # pre-registered: what would prove this wrong
     exit_plan: dict = field(default_factory=dict)  # {target, stop, time_stop}
@@ -116,7 +120,10 @@ class TradeJournal:
     def propose(self, *, thesis: str, conviction: float, regime: str, strategy: str,
                 side: str, symbol: str, quantity: float, entry_style: str,
                 kill_criteria: str, exit_plan: dict,
-                limit_price: Optional[float] = None, engine_score: Optional[float] = None,
+                limit_price: Optional[float] = None, time_in_force: str = "gfd",
+                expires_at: Optional[str] = None, order_tactic: Optional[str] = None,
+                horizon_sessions: int = 5,
+                engine_score: Optional[float] = None,
                 snapshot_price: Optional[float] = None, mode: str = "live",
                 origin: str = "advisor", debate_id: Optional[str] = None,
                 hypothesis_id: Optional[str] = None) -> JournalEntry:
@@ -140,11 +147,29 @@ class TradeJournal:
                 "needs thesis, kill_criteria, conviction, and a full exit_plan "
                 "(target, stop, time_stop)."
             )
+        if time_in_force not in ("gfd", "gtc"):
+            raise JournalValidationError("time_in_force must be gfd or gtc.")
+        if expires_at:
+            try:
+                datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise JournalValidationError("expires_at must be an ISO-8601 timestamp.") from exc
+        else:
+            expires_at = (datetime.now(timezone.utc) + timedelta(hours=8)).isoformat()
+        tactic = str(order_tactic or (
+            "market" if entry_style == "market"
+            else "marketable" if float(conviction) >= 0.7
+            else "dip_buy"
+        )).lower()
+        if tactic not in ("market", "marketable", "dip_buy"):
+            raise JournalValidationError("order_tactic must be market, marketable, or dip_buy.")
         entry = JournalEntry(
             id="je_" + uuid.uuid4().hex[:10], created_at=_now(), status="proposed",
             thesis=str(thesis).strip(), conviction=float(conviction), regime=regime,
             strategy=strategy, side=side, symbol=symbol.upper(), quantity=float(quantity),
             entry_style=entry_style, limit_price=limit_price,
+            time_in_force=time_in_force, expires_at=expires_at, order_tactic=tactic,
+            horizon_sessions=max(1, int(horizon_sessions)),
             kill_criteria=str(kill_criteria).strip(), exit_plan=exit_plan,
             mode=mode, origin=origin, debate_id=debate_id, hypothesis_id=hypothesis_id,
             engine_score=engine_score, snapshot_price=snapshot_price,
@@ -236,6 +261,52 @@ class TradeJournal:
         return [e for e in self._load() if e.get("status") in
                 ("submitted", "partially_filled", "closing", "reconciliation_required")]
 
+    def fill_rate(self, *, days: int = 7, now: Optional[datetime] = None) -> dict:
+        """Proposed-to-filled KPI over a bounded period.
+
+        Open pending orders remain in the denominator, making stale proposals
+        visible. terminal_fill_rate excludes orders that still may fill.
+        """
+        end = now or datetime.now(timezone.utc)
+        start = end - timedelta(days=max(1, days))
+        entries = []
+        for entry in self._load():
+            try:
+                created = datetime.fromisoformat(str(entry.get("created_at")).replace("Z", "+00:00"))
+            except (TypeError, ValueError):
+                continue
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            if start <= created <= end:
+                entries.append(entry)
+        proposed = len(entries)
+        filled = sum(bool((entry.get("filled_qty") or 0) > 0) for entry in entries)
+        pending = sum(
+            entry.get("status") in (
+                "proposed", "approved", "submitted", "partially_filled",
+                "reconciliation_required", "closing",
+            )
+            for entry in entries
+        )
+        terminal = proposed - pending
+        terminal_filled = sum(
+            bool((entry.get("filled_qty") or 0) > 0)
+            and entry.get("status") not in (
+                "proposed", "approved", "submitted", "partially_filled",
+                "reconciliation_required", "closing",
+            )
+            for entry in entries
+        )
+        return {
+            "period_days": days,
+            "proposals": proposed,
+            "filled": filled,
+            "pending": pending,
+            "unfilled": max(0, terminal - terminal_filled),
+            "fill_rate": round(filled / proposed, 4) if proposed else None,
+            "terminal_fill_rate": round(terminal_filled / terminal, 4) if terminal else None,
+        }
+
     def summarize(self) -> dict:
         """The learning view: edge by strategy / regime / conviction bucket.
         Reports COUNTS alongside win rates so the reflection loop can refuse to
@@ -283,6 +354,7 @@ class TradeJournal:
             "closed_live": n_live,
             "closed_sim": n_sim,
             "total_pnl": round(sum(e["pnl"] for e in closed), 2),
+            "fill_rate_7d": self.fill_rate(days=7),
             "by_strategy": bucketize(lambda e: e.get("strategy", "?")),
             "by_regime": bucketize(lambda e: e.get("regime", "?")),
             "by_conviction": bucketize(conv_bucket),

@@ -30,9 +30,7 @@ from journal import TradeJournal
 from lab import (
     client,
     console_url,
-    ensure_robinhood_credential,
     get_or_create_environment,
-    get_or_create_vault,
     load_state,
     report_cost,
     save_state,
@@ -44,7 +42,7 @@ from store import store
 MODEL = "claude-sonnet-4-6"
 AGENT_ID_KEY = "reflect_agent_id"
 AGENT_SPEC_KEY = "reflect_agent_spec"
-SPEC_VERSION = 3  # +thesis/debate grading, exploration review, beliefs updates
+SPEC_VERSION = 4  # +bounded batch grading and reflection feedback loop
 
 MIN_SAMPLE = 8           # don't adjust risk on fewer closed trades than this
 APPETITE_ORDER = ["conservative", "moderate", "aggressive"]
@@ -103,6 +101,16 @@ CUSTOM_TOOLS = [
                                      "rationale": {"type": "string"}},
                       "required": ["entry_id", "thesis_grade", "rationale"],
                       "additionalProperties": False}},
+        {"type": "custom", "name": "grade_trades_batch",
+         "description": "Persist 1-15 closed-trade thesis grades in one journal write. Use this instead of many grade_trade calls.",
+         "input_schema": {"type": "object", "properties": {
+             "grades": {"type": "array", "maxItems": 15, "items": {"type": "object",
+                 "properties": {"entry_id": {"type": "string"},
+                                "thesis_grade": {"type": "string", "description": "right_win | right_loss | wrong_win | wrong_loss"},
+                                "rationale": {"type": "string"}},
+                 "required": ["entry_id", "thesis_grade", "rationale"],
+                 "additionalProperties": False}}},
+             "required": ["grades"], "additionalProperties": False}},
     {"type": "custom", "name": "get_ungraded_debates",
      "description": "Committee debates whose outcome has RESOLVED (the linked "
                     "trade closed, or the linked shadow-pass matured) but haven't "
@@ -122,6 +130,16 @@ CUSTOM_TOOLS = [
                                      "rationale": {"type": "string"}},
                       "required": ["debate_id", "grade", "rationale"],
                       "additionalProperties": False}},
+        {"type": "custom", "name": "grade_debates_batch",
+         "description": "Persist 1-15 resolved committee-debate grades in one store write. Use this instead of many grade_debate calls.",
+         "input_schema": {"type": "object", "properties": {
+             "grades": {"type": "array", "maxItems": 15, "items": {"type": "object",
+                 "properties": {"debate_id": {"type": "string"},
+                                "grade": {"type": "string", "description": "bull_right | bear_right | both_wrong | unclear"},
+                                "rationale": {"type": "string"}},
+                 "required": ["debate_id", "grade", "rationale"],
+                 "additionalProperties": False}}},
+             "required": ["grades"], "additionalProperties": False}},
     {"type": "custom", "name": "get_shadow_stats",
      "description": "Hit-rate of past committee PASSes — of the trades not "
                     "taken, how many would have profited. Use this to comment on "
@@ -140,8 +158,18 @@ CUSTOM_TOOLS = [
     {"type": "custom", "name": "get_pending_predictions",
      "description": "Non-price predictions (macro/industry/stock) that have "
                     "matured (past their horizon_date) and still need resolving. "
-                    "Research each with web_search, then call resolve_prediction.",
-     "input_schema": {"type": "object", "properties": {}, "additionalProperties": False}},
+                        "Returns at most 5 per reflection pass. Research each, then resolve in one batch.",
+     "input_schema": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 5}}, "additionalProperties": False}},
+        {"type": "custom", "name": "resolve_predictions_batch",
+         "description": "Resolve 1-5 researched, matured non-price predictions in one store write; every item needs evidence-based justification.",
+         "input_schema": {"type": "object", "properties": {
+             "resolutions": {"type": "array", "maxItems": 5, "items": {"type": "object",
+                 "properties": {"prediction_id": {"type": "string"},
+                                "outcome": {"type": "boolean"},
+                                "justification": {"type": "string"}},
+                 "required": ["prediction_id", "outcome", "justification"],
+                 "additionalProperties": False}}},
+             "required": ["resolutions"], "additionalProperties": False}},
     {"type": "custom", "name": "resolve_prediction",
      "description": "Resolve a matured non-price prediction to true or false, "
                     "with a one-line justification citing what you found. Price "
@@ -161,42 +189,25 @@ WEB_TOOLSET = {"type": "agent_toolset_20260401", "default_config": {"enabled": F
 TOOLS = [WEB_TOOLSET, *CUSTOM_TOOLS]
 
 SYSTEM = (
-    "You are a disciplined trading-performance reviewer. You read the user's trade "
-    "journal and distill what actually has edge — by strategy, regime, and "
-    "conviction — and update their lessons accordingly. You are deeply skeptical of "
-    "small samples: a handful of trades is NOISE, not edge; prefer 'no change' and "
-    "say so when the data is thin. Steps: read get_journal_summary, "
-    "get_recent_trades, get_lessons, get_risk_settings. Then call set_lessons with "
-    "a concise, dated, honest update (what's working, what isn't, what to do more/"
-    "less of). Only if the evidence is genuinely sufficient, call propose_risk_change "
-    "with ONE small adjustment and a clear rationale — otherwise explicitly "
-    "recommend no change. You never place trades.\n\n"
-    "Also check get_pending_predictions: for each matured non-price prediction "
-    "(macro/industry/stock — price predictions auto-resolve from quotes and "
-    "aren't your job), research it with web_search and call resolve_prediction "
-    "with a one-line justification citing what you found. Don't guess without "
-    "checking; if you genuinely can't determine the outcome, skip it rather "
-    "than resolve it carelessly.\n\n"
-    "Then close the learning loop on the committee: call get_ungraded_trades "
-    "and grade_trade each one on the thesis x outcome 2x2 (a losing trade whose "
-    "thesis played out is a SIZING lesson, not a thesis failure; a winning "
-    "trade whose thesis was wrong is LUCK, not edge — say so explicitly in "
-    "lessons). Call get_ungraded_debates and grade_debate each one (did the "
-    "bull's read or the bear's read better match what happened?) — this is "
-    "what lets the PM learn who to trust under disagreement.\n\n"
-    "Check get_shadow_stats (the hit-rate of past PASSes) and comment in "
-    "lessons on whether the desk is too timid or about right — with the "
-    "sample count, never without it. Check get_journal_summary's by_origin "
-    "cohort (exploration vs on_book) and report both cohorts' edge separately "
-    "with sample counts; if there's a real, well-sampled difference, you MAY "
-    "call propose_risk_change with parameter=exploration_epsilon (still "
-    "sample-gated and bounded [0.10, 0.40] like every other suggestion) — "
-    "otherwise say the sample is too thin to touch it.\n\n"
-    "Finally, if — and only if — several GRADED debates or trades point the "
-    "same direction (not one anecdote), call update_beliefs for the relevant "
-    "persona(s) with a short, specific, dated note. Most runs should make zero "
-    "or one belief update; if you're tempted to update all three every time, "
-    "you're overfitting to noise."
+    "You are a disciplined trading-performance reviewer. Your job is to make "
+    "the desk learn from resolved outcomes, not merely describe them. Work in "
+    "this strict order so durable writes happen before optional research: "
+    "(1) Read get_journal_summary, get_recent_trades, get_lessons, and "
+    "get_risk_settings. (2) Read get_ungraded_trades and grade every returned "
+    "closed trade using grade_trades_batch, in batches of at most 15. Grade "
+    "thesis correctness separately from P&L: right_loss is a sizing/execution "
+    "lesson; wrong_win is luck, not edge. (3) Read get_ungraded_debates and "
+    "grade every returned resolved debate with grade_debates_batch, at most 15 "
+    "per batch. (4) Immediately call set_lessons with a concise, dated evidence "
+    "summary including sample counts, observed wins/losses/P&L by strategy or "
+    "conviction where sample sizes support it, and shadow-pass regret rate. Say "
+    "when evidence is thin; do not claim causality from small samples. (5) Only "
+    "after lessons are saved, inspect up to five matured non-price predictions. "
+    "Research these with web_search, then resolve only evidence-backed outcomes "
+    "in one resolve_predictions_batch call; skip anything uncertain.\n\n"
+    "Risk suggestions are optional, sample-gated, small, and require human "
+    "approval. Never place trades. Update persona beliefs only when several "
+    "graded outcomes support the same conclusion, not from one anecdote."
 )
 
 
@@ -276,7 +287,7 @@ def h_ungraded_trades(_i) -> str:
             "exit_plan": e.get("exit_plan"), "pnl": e.get("pnl"), "regime": e.get("regime"),
             "mode": e.get("mode"), "origin": e.get("origin"), "debate_id": e.get("debate_id")}
            for e in entries]
-    return json.dumps(view, indent=2)
+    return json.dumps(view[:30], indent=2)
 
 
 def h_grade_trade(inp: dict) -> str:
@@ -295,6 +306,40 @@ def h_grade_trade(inp: dict) -> str:
         note = (note + " | " if note else "") + f"[grade={grade}] {rationale}"
     J._update(entry_id, thesis_grade=grade, reflection=note)
     return f"Graded {entry_id}: {grade}."
+
+
+def h_grade_trades_batch(inp: dict) -> str:
+    grades = inp.get("grades") or []
+    if not grades or len(grades) > 15:
+        return "Rejected: provide 1-15 trade grades per batch."
+    entries = J._load()
+    by_id = {e.get("id"): e for e in entries}
+    updated, rejected = [], []
+    seen = set()
+    for item in grades:
+        entry_id = str(item.get("entry_id", "")).strip()
+        grade = str(item.get("thesis_grade", "")).strip().lower()
+        rationale = str(item.get("rationale", "")).strip()
+        if entry_id in seen:
+            rejected.append(f"{entry_id}: duplicate in batch")
+            continue
+        seen.add(entry_id)
+        entry = by_id.get(entry_id)
+        if grade not in _THESIS_GRADES:
+            rejected.append(f"{entry_id}: invalid grade")
+        elif not entry or entry.get("status") != "closed":
+            rejected.append(f"{entry_id}: not a closed journal entry")
+        elif entry.get("thesis_grade"):
+            rejected.append(f"{entry_id}: already graded")
+        else:
+            note = (entry.get("reflection") or "").strip()
+            if rationale:
+                note = (note + " | " if note else "") + f"[grade={grade}] {rationale}"
+            entry.update(thesis_grade=grade, reflection=note)
+            updated.append(entry_id)
+    if updated:
+        J._save(entries)
+    return json.dumps({"graded": updated, "rejected": rejected})
 
 
 def _debate_resolution(d: dict) -> dict | None:
@@ -324,7 +369,7 @@ def h_ungraded_debates(_i) -> str:
         out.append({"debate_id": d["id"], "bull_case": d.get("bull_case"),
                     "bear_case": d.get("bear_case"), "pm_decision": d.get("pm_decision"),
                     "resolution": resolution})
-    return json.dumps(out, indent=2) if out else "(no ungraded resolved debates)"
+    return json.dumps(out[-15:], indent=2) if out else "(no ungraded resolved debates)"
 
 
 def h_grade_debate(inp: dict) -> str:
@@ -340,6 +385,38 @@ def h_grade_debate(inp: dict) -> str:
     d["grade_rationale"] = rationale
     save_debate(d)
     return f"Graded debate {debate_id}: {grade}."
+
+
+def h_grade_debates_batch(inp: dict) -> str:
+    grades = inp.get("grades") or []
+    if not grades or len(grades) > 15:
+        return "Rejected: provide 1-15 debate grades per batch."
+    docs = store().load("debates", {}) or {}
+    updated, rejected, seen = [], [], set()
+    for item in grades:
+        debate_id = str(item.get("debate_id", "")).strip()
+        grade = str(item.get("grade", "")).strip().lower()
+        rationale = str(item.get("rationale", "")).strip()
+        if debate_id in seen:
+            rejected.append(f"{debate_id}: duplicate in batch")
+            continue
+        seen.add(debate_id)
+        debate = docs.get(debate_id)
+        if grade not in _DEBATE_GRADES:
+            rejected.append(f"{debate_id}: invalid grade")
+        elif not debate:
+            rejected.append(f"{debate_id}: not found")
+        elif debate.get("grade"):
+            rejected.append(f"{debate_id}: already graded")
+        elif _debate_resolution(debate) is None:
+            rejected.append(f"{debate_id}: outcome is not resolved")
+        else:
+            debate["grade"] = grade
+            debate["grade_rationale"] = rationale
+            updated.append(debate_id)
+    if updated:
+        store().save("debates", docs)
+    return json.dumps({"graded": updated, "rejected": rejected})
 
 
 def h_shadow_stats(_i) -> str:
@@ -362,10 +439,147 @@ def h_update_beliefs(inp: dict) -> str:
     return f"Beliefs updated for {persona}."
 
 
-def h_pending_predictions(_i) -> str:
+_AUTO_LESSONS_MARKER = "## Observed outcome digest (automatic)"
+
+
+def refresh_evidence_lessons() -> str:
+    """Persist descriptive, sample-counted lessons from canonical outcomes.
+
+    This deterministic section is refreshed before the reflection LLM starts,
+    so a slow or interrupted agent cannot leave the desk with no learning.
+    It describes observed data and avoids claiming causation or predictive edge.
+    """
+    from shadow import ShadowStore
+
+    import integrity
+    integrity.audit(J)  # heal first: bad-price trades must not reach the digest
+    n_excluded = sum(1 for e in J._load() if e.get("excluded"))
+    summary = J.summarize()
+    closed = int(summary.get("closed_trades", 0))
+    shadow = ShadowStore().summarize()
+    lines = [
+        _AUTO_LESSONS_MARKER,
+        f"Updated: {datetime.now(timezone.utc).date().isoformat()}.",
+        f"Closed journal trades: n={closed} (live={summary.get('closed_live', 0)}, "
+        f"sim={summary.get('closed_sim', 0)}); realized journal P&L="
+        f"${summary.get('total_pnl', 0):.2f}.",
+    ]
+
+    if n_excluded:
+        lines.append(f"Integrity audit: {n_excluded} trade(s) with implausible prices were "
+                     f"excluded from these statistics.")
+
+    def add_buckets(label: str, buckets: dict) -> None:
+        supported = sorted(
+            ((name, value) for name, value in buckets.items() if value.get("n", 0) >= 3),
+            key=lambda pair: pair[1].get("n", 0), reverse=True,
+        )
+        if not supported:
+            lines.append(f"{label}: no bucket has 3+ observations yet.")
+            return
+        for name, value in supported[:5]:
+            lines.append(
+                f"{label} {name}: n={value['n']} ({value.get('n_live', 0)} live/"
+                f"{value.get('n_sim', 0)} sim), wins={value.get('wins', 0)}, "
+                f"win_rate={float(value.get('win_rate', 0)):.0%}, "
+                f"P&L=${float(value.get('pnl', 0)):.2f}. Descriptive sample, not proof of edge."
+            )
+
+    add_buckets("Strategy", summary.get("by_strategy", {}))
+    add_buckets("Conviction", summary.get("by_conviction", {}))
+    if shadow.get("resolved", 0):
+        lines.append(
+            f"Resolved passed-trade shadows: n={shadow['resolved']}, "
+            f"would-have-profited={shadow['would_have_profited']}, "
+            f"hit_rate={float(shadow['hit_rate']):.0%}; regret tracking, not a tradable win rate."
+        )
+    else:
+        lines.append("Resolved passed-trade shadows: n=0; insufficient evidence to assess pass quality.")
+    fill_rate = summary.get("fill_rate_7d") or {}
+    if fill_rate.get("proposals"):
+        rate = fill_rate.get("fill_rate")
+        rate_text = f"{rate:.0%}" if rate is not None else "n/a"
+        lines.append(
+            "Seven-day proposal fill KPI: "
+            f"proposals={fill_rate['proposals']}, filled={fill_rate['filled']}, "
+            f"pending={fill_rate['pending']}, fill_rate={rate_text}."
+        )
+    else:
+        lines.append("Seven-day proposal fill KPI: no proposals in the period.")
+    from predictions import PredictionStore
+
+    scorecard = PredictionStore().verdict_scorecard()
+    if scorecard:
+        lines.append("Committee verdict scorecard:")
+        for persona in ("bull", "bear", "pm"):
+            tally = scorecard.get(persona)
+            if not tally:
+                continue
+            lines.append(
+                f"  {persona}: n={tally['n']}, hit={tally['hit']}, "
+                f"partial={tally['partial']}, miss={tally['miss']}, "
+                f"score={tally['score']:.0%}, weight={tally['weight']:.2f}."
+            )
+    else:
+        lines.append("Committee verdict scorecard: no resolved forecasts yet.")
+
+    current = lessons_store.read_lessons()
+    if _AUTO_LESSONS_MARKER in current:
+        current = current.split(_AUTO_LESSONS_MARKER, 1)[0].rstrip()
+    if current == "(no lessons recorded yet)":
+        current = "# Desk lessons"
+    updated = current.rstrip() + "\n\n" + "\n".join(lines) + "\n"
+    lessons_store.set_lessons(updated)
+    return updated
+
+
+def _record_reflection_run(before: dict[str, int]) -> None:
+    run = {
+        "at": datetime.now(timezone.utc).isoformat(),
+        "pending_before": before,
+        "graded_trades": sum(bool(e.get("thesis_grade")) for e in J._load()),
+        "graded_debates": sum(bool(d.get("grade")) for d in load_debates()),
+        "lessons_updated": True,
+    }
+    history = store().load("reflection_runs", []) or []
+    history.append(run)
+    store().save("reflection_runs", history[-100:])
+    history = store().load("reflection_runs", []) or []
+    history.append(run)
+    store().save("reflection_runs", history[-100:])
+
+
+def h_pending_predictions(inp: dict | None = None) -> str:
     from predictions import PredictionStore
     matured_non_price = [e for e in PredictionStore().matured() if e["category"] != "price"]
-    return json.dumps(matured_non_price, indent=2) if matured_non_price else "(none matured)"
+    limit = max(1, min(int((inp or {}).get("limit", 5)), 5))
+    return json.dumps(matured_non_price[:limit], indent=2) if matured_non_price else "(none matured)"
+
+
+def pending_learning_work() -> dict[str, int]:
+    """Count resolved outcomes that reflection can turn into graded evidence."""
+    ungraded_trades = sum(
+        1 for e in J._load()
+        if e.get("status") == "closed" and not e.get("thesis_grade")
+    )
+    ungraded_debates = sum(
+        1 for d in load_debates()
+        if not d.get("grade") and _debate_resolution(d) is not None
+    )
+    from predictions import PredictionStore
+    matured_predictions = sum(
+        1 for p in PredictionStore().matured()
+        if p.get("category") != "price"
+    )
+    return {
+        "ungraded_trades": ungraded_trades,
+        "ungraded_debates": ungraded_debates,
+        "matured_non_price_predictions": matured_predictions,
+    }
+
+
+def has_pending_learning_work() -> bool:
+    return any(pending_learning_work().values())
 
 
 def h_resolve_prediction(inp: dict) -> str:
@@ -386,6 +600,48 @@ def h_resolve_prediction(inp: dict) -> str:
     return f"Resolved {pred_id}: outcome={resolved['outcome']} brier={resolved['brier']}. {justification}"
 
 
+def h_resolve_predictions_batch(inp: dict) -> str:
+    from datetime import date
+    from predictions import PredictionStore
+
+    resolutions = inp.get("resolutions") or []
+    if not resolutions or len(resolutions) > 5:
+        return "Rejected: provide 1-5 prediction resolutions per batch."
+    predictions = PredictionStore()._load()
+    by_id = {p.get("id"): p for p in predictions}
+    today = date.today()
+    updated, rejected, seen = [], [], set()
+    for item in resolutions:
+        pred_id = str(item.get("prediction_id", "")).strip()
+        justification = str(item.get("justification", "")).strip()
+        prediction = by_id.get(pred_id)
+        if pred_id in seen:
+            rejected.append(f"{pred_id}: duplicate in batch")
+            continue
+        seen.add(pred_id)
+        if not justification:
+            rejected.append(f"{pred_id}: justification required")
+        elif not prediction:
+            rejected.append(f"{pred_id}: not found")
+        elif prediction.get("category") == "price":
+            rejected.append(f"{pred_id}: price predictions resolve automatically")
+        elif prediction.get("resolved"):
+            rejected.append(f"{pred_id}: already resolved")
+        elif str(prediction.get("horizon_date", "9999-12-31")) > today.isoformat():
+            rejected.append(f"{pred_id}: prediction has not matured")
+        else:
+            outcome = bool(item.get("outcome"))
+            prediction.update(
+                resolved=True, outcome=outcome, resolution_note=justification,
+                resolved_at=datetime.now(timezone.utc).isoformat(),
+                brier=round((float(prediction["probability"]) - float(outcome)) ** 2, 4),
+            )
+            updated.append(pred_id)
+    if updated:
+        PredictionStore()._save(predictions)
+    return json.dumps({"resolved": updated, "rejected": rejected})
+
+
 HANDLERS = {
     "get_journal_summary": h_summary,
     "get_recent_trades": h_recent,
@@ -395,10 +651,13 @@ HANDLERS = {
     "propose_risk_change": h_propose_risk_change,
     "get_pending_predictions": h_pending_predictions,
     "resolve_prediction": h_resolve_prediction,
+    "resolve_predictions_batch": h_resolve_predictions_batch,
     "get_ungraded_trades": h_ungraded_trades,
     "grade_trade": h_grade_trade,
+    "grade_trades_batch": h_grade_trades_batch,
     "get_ungraded_debates": h_ungraded_debates,
     "grade_debate": h_grade_debate,
+    "grade_debates_batch": h_grade_debates_batch,
     "get_shadow_stats": h_shadow_stats,
     "update_beliefs": h_update_beliefs,
 }
@@ -429,11 +688,12 @@ def deploy_reflect() -> str:
 
 
 def run_reflection(agent_id: str) -> None:
+    before = pending_learning_work()
+    refresh_evidence_lessons()
+    print(f"[reflect] pending work: {before}; deterministic evidence lessons saved", flush=True)
     env_id = get_or_create_environment()
-    vault_id = get_or_create_vault()
-    ensure_robinhood_credential(vault_id)
     session = client().beta.sessions.create(agent=agent_id, environment_id=env_id,
-                                            vault_ids=[vault_id], title="reflection")
+                                            title="reflection")
     print(f"[reflect] session {session.id}")
     print(f"[reflect] watch live: {console_url(session.id)}\n")
 
@@ -465,16 +725,23 @@ def run_reflection(agent_id: str) -> None:
                     results = []
                     for ev in pending:
                         fn = HANDLERS.get(ev.name)
-                        out = fn(getattr(ev, "input", {}) or {}) if fn else f"unknown {ev.name}"
+                        try:
+                            out = fn(getattr(ev, "input", {}) or {}) if fn else f"unknown tool {ev.name}"
+                        except Exception as exc:  # noqa: BLE001
+                            out = f"Host tool {ev.name} failed: {type(exc).__name__}: {exc}"
+                            print(f"\n[reflect] {out}", flush=True)
                         results.append({"type": "user.custom_tool_result",
                                         "custom_tool_use_id": ev.id,
                                         "content": [{"type": "text", "text": str(out)}]})
+                    print(f"\n[reflect] returning {len(results)} tool result(s)", flush=True)
                     pending = []
                     if results:
                         c.beta.sessions.events.send(session_id=session.id, events=results)
                     continue
                 break
 
+    refresh_evidence_lessons()
+    _record_reflection_run(before)
     print("\n\n--- updated lessons ---")
     print(lessons_store.read_lessons())
     sugg = lessons_store.list_suggestions()
@@ -487,10 +754,32 @@ def run_reflection(agent_id: str) -> None:
 
 
 def main() -> None:
+    args = sys.argv[1:]
+    if "--if-needed" in args:
+        counts = pending_learning_work()
+        total = sum(counts.values())
+        print(f"[reflect] pending learning work: {counts}")
+        if total == 0:
+            print("[reflect] no new resolved outcomes; skipping reflection session.")
+            return
     agent_id = deploy_reflect()
-    if len(sys.argv) > 1 and sys.argv[1] == "deploy":
+    if "deploy" in args:
         print("[reflect] deploy-only."); return
-    run_reflection(agent_id)
+    # events.stream has no overall deadline; a stalled connection would hang the
+    # scheduled job forever. The deterministic digest is already saved by then.
+    import signal
+
+    def _timeout(signum, frame):
+        raise TimeoutError("reflection session exceeded its time limit")
+
+    signal.signal(signal.SIGALRM, _timeout)
+    signal.alarm(1200)
+    try:
+        run_reflection(agent_id)
+    except TimeoutError as ex:
+        print(f"\n[reflect] {ex}; deterministic lessons were saved, narrative update skipped.")
+    finally:
+        signal.alarm(0)
 
 
 if __name__ == "__main__":
