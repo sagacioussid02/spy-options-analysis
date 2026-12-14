@@ -141,10 +141,71 @@ def _update_env_value(key: str, value: str) -> None:
     env_file.write_text("\n".join(out) + "\n")
 
 
-def refresh_robinhood_token() -> Optional[str]:
+# Single-writer token refresh. Robinhood refresh tokens are single use: when
+# two processes refresh from the same token, the loser's request is rejected
+# and the whole lineage can be revoked, which 401s every process until a human
+# re-auths. So exactly ONE host refreshes: the one with
+# ROBINHOOD_REFRESH_OWNER=1 (the Mac). Every other process (cloud routines,
+# hosts without the flag) only re-reads the shared token. On the owner, a file
+# lock serializes the Sutra adapter, web app, basket and committees.
+_REFRESH_LOCK = Path(__file__).parent / ".robinhood_refresh.lock"
+_reauth_alert_sent = False
+
+
+class RobinhoodReauthRequired(RuntimeError):
+    """The Robinhood token is rejected and this process may not refresh it."""
+
+
+def is_refresh_owner() -> bool:
+    return (lab_env("ROBINHOOD_REFRESH_OWNER") or "").strip().lower() in ("1", "true", "yes")
+
+
+def refresh_robinhood_token(stale_token: Optional[str] = None) -> Optional[str]:
+    """Refresh the Robinhood access token, but only on the owner host.
+
+    stale_token is the access token that just got a 401. If another process
+    has replaced it by the time this one holds the lock, that newer token is
+    returned and the refresh token is left alone. Returns the usable access
+    token, or None when this host isn't the owner or the refresh failed."""
+    if not is_refresh_owner():
+        print("[refresh] skipped: this host is not the Robinhood token owner "
+              "(ROBINHOOD_REFRESH_OWNER is not set)")
+        return None
+    import fcntl
+    with open(_REFRESH_LOCK, "a") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            if stale_token is not None:
+                current = lab_env("ROBINHOOD_ACCESS_TOKEN")
+                if current and current != stale_token:
+                    print("[refresh] another process already refreshed; using its token")
+                    return current
+            return _refresh_robinhood_token_locked()
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def _alert_reauth_needed() -> None:
+    """One high-priority push per process: the token is dead and only a human
+    re-auth (chunk3_get_robinhood_token.py) can fix it."""
+    global _reauth_alert_sent
+    if _reauth_alert_sent:
+        return
+    _reauth_alert_sent = True
+    try:
+        from notifications import send_ntfy_text
+        send_ntfy_text("Robinhood re-auth needed",
+                       "Broker token rejected and could not be refreshed. "
+                       "Run chunk3_get_robinhood_token.py on the Mac.",
+                       priority="high")
+    except Exception as e:  # noqa: BLE001 — alerting must never break the caller
+        print(f"[refresh] re-auth alert failed: {e}")
+
+
+def _refresh_robinhood_token_locked() -> Optional[str]:
     """Use the stored refresh_token to mint a fresh access token (public client,
-    no secret) and persist it to .env. Mirrors what the CMA vault does for the
-    hosted agents — but for our local-direct calls."""
+    no secret) and persist it. Call only through refresh_robinhood_token, which
+    holds the owner check and the lock."""
     import json as _json
     import urllib.parse
     import urllib.request
@@ -482,14 +543,26 @@ def _is_auth_error(exc) -> bool:
 
 def mcp_call_tool(name: str, arguments: dict) -> str:
     """Synchronous Robinhood MCP tool call. Returns the tool's text output.
-    On a 401 (expired token), refreshes the local token once and retries."""
+
+    On a 401: if the shared token changed since this call started, another
+    process refreshed it, so retry with it. Otherwise ask the owner-only
+    refresh for a new one. If neither works, alert once and raise
+    RobinhoodReauthRequired instead of looping on 401s."""
     import asyncio
+    used = lab_env("ROBINHOOD_ACCESS_TOKEN")
     try:
         return asyncio.run(_mcp_call(name, arguments))
     except BaseException as e:  # noqa: BLE001  (ExceptionGroup is BaseException)
-        if _is_auth_error(e) and refresh_robinhood_token():
+        if not _is_auth_error(e):
+            raise
+        current = lab_env("ROBINHOOD_ACCESS_TOKEN")
+        if (current and current != used) or refresh_robinhood_token(stale_token=used):
             return asyncio.run(_mcp_call(name, arguments))
-        raise
+        _alert_reauth_needed()
+        raise RobinhoodReauthRequired(
+            f"Robinhood rejected the token for {name} and this process cannot "
+            "refresh it. Re-auth with chunk3_get_robinhood_token.py on the "
+            "owner host (ROBINHOOD_REFRESH_OWNER=1).") from e
 
 
 def account_standing(account: Optional[str] = None) -> dict:
