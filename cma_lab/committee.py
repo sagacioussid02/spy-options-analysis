@@ -47,6 +47,7 @@ import exploration
 from execution import J, execute_autonomous, execute_sim, h_propose
 from futurist import theses_index_text
 from playbook import Playbook
+from trade_intent import describe_decision_for_agents
 from lab import (
     ROBINHOOD_MCP_URL,
     TICKER,
@@ -392,13 +393,9 @@ def h_components(_i) -> str:
     """Individual engine component scores + raw market conditions — deliberately
     WITHOUT the blended final_score/decision, so personas reason over the
     components instead of anchoring on the verdict label."""
-    path = REPO_ROOT / "spy_decision_engine" / "reports" / "final_decision.json"
-    if not path.exists():
-        return "(no engine report found)"
-    try:
-        data = json.loads(path.read_text())
-    except json.JSONDecodeError:
-        return "(engine report unreadable)"
+    data, problem = describe_decision_for_agents()
+    if data is None:
+        return problem
     view = {
         "component_scores": data.get("component_scores"),
         "market_conditions": data.get("market_conditions"),

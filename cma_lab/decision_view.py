@@ -33,7 +33,7 @@ from lab import (
     get_or_create_vault,
     report_cost,
 )
-from trade_intent import build_equity_intent, load_decision
+from trade_intent import StaleDecision, build_equity_intent, load_decision
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -49,7 +49,7 @@ def maybe_run_engine() -> None:
             env={**os.environ, "TICKER": TICKER},
         )
     except subprocess.CalledProcessError as e:
-        print(f"[engine] run failed ({e}); falling back to existing final_decision.json")
+        print(f"[engine] run failed ({e}); checking whether an earlier {TICKER} decision is still fresh")
 
 
 def print_engine_header(decision: dict, intent) -> None:
@@ -98,7 +98,11 @@ def main() -> None:
     if "--run-engine" in sys.argv:
         maybe_run_engine()
 
-    decision = load_decision()
+    try:
+        decision = load_decision()
+    except StaleDecision as exc:
+        print(f"[engine] no usable decision for {TICKER}: {exc}")
+        sys.exit(1)
     intent = build_equity_intent(decision)
     print_engine_header(decision, intent)
 

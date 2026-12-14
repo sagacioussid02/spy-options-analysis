@@ -18,8 +18,13 @@ mkdir -p cma_lab/briefings
 LOG="cma_lab/briefings/$(date +%Y-%m-%d).txt"
 PYTHON="$REPO/.venv/bin/python"
 if [[ "${SPY_NTFY_ENV_LOADED:-}" != "1" ]]; then
-  exec "$PYTHON" "$REPO/cma_lab/launch_env.py" /bin/bash "$0" "$@"
+  # caffeinate holds a no-idle-sleep assertion for the whole run (-i; -s also
+  # on AC power). launchd can start this job during a 2-second maintenance
+  # wake; without it the Mac sleeps again and the run dies silently. It can't
+  # stop sleep on battery with the lid closed.
+  exec /usr/bin/caffeinate -is "$PYTHON" "$REPO/cma_lab/launch_env.py" /bin/bash "$0" "$@"
 fi
+echo "===== basket launch @ $(date '+%Y-%m-%d %H:%M:%S %Z') =====" >> "$LOG"
 export PYTHONUNBUFFERED=1
 BASKET_TIMEOUT_S=10500
 ENGINE_TIMEOUT_S=600

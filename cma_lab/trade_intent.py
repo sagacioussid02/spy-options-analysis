@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from lab import TICKER
@@ -52,8 +52,67 @@ class TradeIntent:
         return self.side == "buy" and self.quantity > 0
 
 
-def load_decision(path: Path | str = DEFAULT_DECISION_PATH) -> dict:
-    return json.loads(Path(path).read_text())
+DECISION_MAX_AGE = timedelta(hours=6)
+
+
+class StaleDecision(RuntimeError):
+    """final_decision.json is not a fresh decision for the ticker being traded."""
+
+
+def load_decision(
+    path: Path | str = DEFAULT_DECISION_PATH,
+    *,
+    expected_ticker: str | None = TICKER,
+    max_age: timedelta | None = DECISION_MAX_AGE,
+    now: datetime | None = None,
+) -> dict:
+    """Read the engine's decision, refusing one that belongs to another ticker
+    or is stale.
+
+    final_decision.json is a single file shared by every ticker in the basket.
+    When the engine fails, or stops at the momentum gate without writing, the
+    file still holds the previous ticker's decision; reading it as this
+    ticker's signal is how JPM/TQQQ/SOXL/SPXL all got the same score. Pass
+    expected_ticker=None and max_age=None to read without checks."""
+    decision = json.loads(Path(path).read_text())
+    if expected_ticker is not None:
+        got = decision.get("ticker")
+        if got != expected_ticker:
+            raise StaleDecision(
+                f"engine decision is for {got or 'an unknown ticker'}, "
+                f"not {expected_ticker}; the engine did not produce a decision "
+                f"for {expected_ticker} this run")
+    if max_age is not None:
+        raw = decision.get("generated_at")
+        try:
+            generated = datetime.fromisoformat(str(raw))
+        except ValueError:
+            raise StaleDecision("engine decision has no valid generated_at time") from None
+        if generated.tzinfo is None:
+            generated = generated.replace(tzinfo=timezone.utc)
+        current = now or datetime.now(timezone.utc)
+        age = current - generated
+        if age > max_age:
+            raise StaleDecision(
+                f"engine decision is {age.total_seconds() / 3600:.1f} hours old "
+                f"(limit {max_age.total_seconds() / 3600:.0f})")
+    return decision
+
+
+def describe_decision_for_agents(
+    path: Path | str = DEFAULT_DECISION_PATH, *, ticker: str | None = None,
+) -> tuple[dict | None, str]:
+    """For agent read tools: (decision, "") when it is fresh and for this
+    ticker, else (None, a short explanation the agent can read)."""
+    ticker = ticker or TICKER
+    if not Path(path).exists():
+        return None, "(no engine report found)"
+    try:
+        return load_decision(path, expected_ticker=ticker), ""
+    except json.JSONDecodeError:
+        return None, "(engine report unreadable)"
+    except StaleDecision as exc:
+        return None, f"(no usable engine report for {ticker}: {exc})"
 
 
 def build_equity_intent(decision: dict, *, max_shares: int = 2) -> TradeIntent:

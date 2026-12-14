@@ -174,6 +174,33 @@ def finish_run(
     return state
 
 
+# A basket run is capped at ~3 hours (BASKET_TIMEOUT_S in run_basket.sh).
+# "running" for longer than this means the process was killed without
+# reaching its exit handler, e.g. the Mac went back to sleep mid-run.
+INTERRUPTED_AFTER = timedelta(hours=4)
+
+
+def _check_interrupted(state: dict[str, Any], current: datetime, *, notify: bool) -> dict[str, Any] | None:
+    if state.get("status") != "running":
+        return None
+    started_at = _parse_timestamp(str(state.get("started_at") or ""))
+    if started_at is None or current - started_at <= INTERRUPTED_AFTER:
+        return None
+    state = dict(state)
+    state["status"] = "interrupted"
+    state["health_checked_at"] = current.isoformat()
+    state["reason"] = (f"run started {started_at.isoformat()} never finished; "
+                       "the process was killed (e.g. the Mac slept mid-run)")
+    if notify:
+        state["alert_delivery"] = send_ntfy_text(
+            "SPY desk run was interrupted",
+            f"The run started at {started_at.isoformat()} never finished. "
+            "Likely the Mac slept mid-run; check its log and positions.",
+            priority="high",
+        )
+    return state
+
+
 def check_stale(
     *,
     max_age: timedelta,
@@ -184,6 +211,10 @@ def check_stale(
 ) -> dict[str, Any]:
     state = _read_state(state_path)
     current = _now() if now is None else now
+    interrupted = _check_interrupted(state, current, notify=notify)
+    if interrupted is not None:
+        _write_state(interrupted, state_path=state_path, status_path=status_path)
+        return interrupted
     last_ok_at = _parse_timestamp(str(state.get("last_ok_at") or ""))
     stale_for = current - last_ok_at if last_ok_at else None
     stale = stale_for is None or stale_for > max_age

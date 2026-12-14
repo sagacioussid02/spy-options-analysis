@@ -44,14 +44,19 @@ except ImportError:
     logger.warning("requests not installed. Install with: pip install requests")
 
 
+class MarketDataUnavailable(RuntimeError):
+    """Real market data could not be fetched. Callers must fail the run rather
+    than score anything: the old mock fallbacks produced fake, bullish-looking
+    signals that the committee treated as real."""
+
+
 def get_market_data() -> Dict:
     """
     Fetch real market data for SPY and top contributors using yfinance.
     Falls back to mock data if yfinance unavailable.
     """
     if not YFINANCE_AVAILABLE:
-        logger.warning("Using mock data - install yfinance: pip install yfinance")
-        return _get_mock_market_data()
+        raise MarketDataUnavailable("yfinance is not installed; refusing to use mock market data")
     
     try:
         stocks_to_track = ["SPY", "NVDA", "AAPL", "MSFT", "AMZN", "META", "GOOGL", "TSLA", "BRK-B"]
@@ -91,27 +96,7 @@ def get_market_data() -> Dict:
         return data
     
     except Exception as e:
-        logger.error(f"Error fetching market data: {e}")
-        return _get_mock_market_data()
-
-
-def _get_mock_market_data() -> Dict:
-    """Mock market data fallback."""
-    return {
-        "timestamp": datetime.now().strftime("%H:%M"),
-        "spy_price": 688.42,
-        "spy_change": 0.85,
-        "stocks": {
-            "NVDA": {"change_pct": 1.2, "volume_ratio": 1.4, "price": 142.3},
-            "AAPL": {"change_pct": -0.3, "volume_ratio": 0.9, "price": 243.1},
-            "MSFT": {"change_pct": 0.6, "volume_ratio": 1.1, "price": 441.2},
-            "AMZN": {"change_pct": 0.9, "volume_ratio": 1.3, "price": 198.5},
-            "META": {"change_pct": 1.5, "volume_ratio": 1.5, "price": 619.2},
-            "GOOGL": {"change_pct": 0.4, "volume_ratio": 1.0, "price": 177.8},
-            "TSLA": {"change_pct": -0.8, "volume_ratio": 0.8, "price": 324.1},
-            "BRK-B": {"change_pct": 0.2, "volume_ratio": 0.7, "price": 462.5},
-        }
-    }
+        raise MarketDataUnavailable(f"error fetching market data: {e}") from e
 
 
 def get_news_headlines(ticker: str = "SPY") -> List[str]:
@@ -125,8 +110,8 @@ def get_news_headlines(ticker: str = "SPY") -> List[str]:
         ticker: Stock ticker to fetch news for (default: SPY for market context)
     """
     if not REQUESTS_AVAILABLE:
-        logger.warning("Using mock headlines - install requests: pip install requests")
-        return _get_mock_headlines()
+        logger.warning("requests not installed; no headlines (sentiment stays neutral)")
+        return []
     
     headlines_list = []
     
@@ -152,11 +137,11 @@ def get_news_headlines(ticker: str = "SPY") -> List[str]:
         return unique_headlines[:25]  # Return top 25 unique headlines
     else:
         if not finnhub_key and not news_key:
-            logger.warning("No API keys found (FINNHUB_API_KEY, NEWS_API_KEY). Using mock headlines.")
+            logger.warning("No API keys found (FINNHUB_API_KEY, NEWS_API_KEY). No headlines; sentiment stays neutral.")
             logger.info("Get free keys: https://finnhub.io and https://newsapi.org")
         else:
-            logger.warning("Failed to fetch from APIs. Using mock headlines.")
-        return _get_mock_headlines()
+            logger.warning("Failed to fetch from APIs. No headlines; sentiment stays neutral.")
+        return []
 
 
 def _fetch_finnhub_headlines(api_key: str, ticker: str = "SPY") -> List[str]:
@@ -232,22 +217,6 @@ def _fetch_newsapi_headlines(api_key: str) -> List[str]:
     return headlines
 
 
-def _get_mock_headlines() -> List[str]:
-    """Mock headlines fallback."""
-    return [
-        "NVDA beats earnings expectations, raises guidance",
-        "Apple faces supply chain concerns in Asia",
-        "Meta's AI investments showing early promise",
-        "Microsoft reports strong cloud growth",
-        "Amazon expands warehouse automation",
-        "Tesla faces EV competition headwinds",
-        "Alphabet reports record ad revenue",
-        "Berkshire maintains defensive stance",
-        "Tech sector leads market rally",
-        "Positive sentiment on AI momentum"
-    ]
-
-
 def get_historical_spy_data(ticker: str = "SPY") -> Tuple[List[float], List[float], List[float]]:
     """
     Get historical price and volume data using yfinance.
@@ -258,49 +227,25 @@ def get_historical_spy_data(ticker: str = "SPY") -> Tuple[List[float], List[floa
         ticker: Stock ticker to fetch data for (default: SPY)
     """
     if not YFINANCE_AVAILABLE:
-        logger.warning(f"Using mock historical data - install yfinance: pip install yfinance")
-        return _get_mock_historical_spy_data()
+        raise MarketDataUnavailable("yfinance is not installed; refusing to use mock price history")
     
     try:
-        stock = yf.Ticker(ticker)
         # Fetch last 3 months of daily data
-        hist = stock.history(period="3mo")
-        
-        if hist.empty:
-            logger.warning(f"No {ticker} historical data returned from yfinance")
-            return _get_mock_historical_spy_data()
-        
-        # Get last 50 bars
-        prices = hist["Close"].tolist()[-50:]
-        volumes = hist["Volume"].tolist()[-50:]
-        
-        if len(prices) < 15:
-            logger.warning(f"Insufficient data: got {len(prices)} periods, need at least 15")
-            return _get_mock_historical_spy_data()
-        
-        return prices, volumes, list(range(len(prices)))
-    
+        hist = yf.Ticker(ticker).history(period="3mo")
     except Exception as e:
-        logger.error(f"Error fetching historical SPY data: {e}")
-        return _get_mock_historical_spy_data()
+        raise MarketDataUnavailable(f"error fetching {ticker} price history: {e}") from e
 
+    if hist.empty:
+        raise MarketDataUnavailable(f"no {ticker} price history returned from yfinance")
 
-def _get_mock_historical_spy_data() -> Tuple[List[float], List[float], List[float]]:
-    """Mock historical data fallback."""
-    prices = [
-        680.5, 680.2, 680.8, 680.5, 681.2, 681.0, 681.8, 681.5, 682.2, 682.0,
-        682.8, 682.5, 683.2, 683.0, 683.8, 683.5, 684.2, 684.0, 684.8, 684.5,
-        685.2, 685.0, 685.8, 685.5, 686.2, 686.0, 686.8, 686.5, 687.2, 687.0,
-        687.8, 687.5, 688.2, 688.0, 688.8, 688.5, 689.2, 689.0, 689.8, 689.5,
-        690.2, 690.0, 690.8, 690.5, 691.2, 691.0, 691.8, 691.5, 692.2, 692.0
-    ]
-    volumes = [
-        2500000, 2550000, 2600000, 2650000, 2700000, 2750000, 2800000, 2850000, 2900000, 2950000,
-        3000000, 3050000, 3100000, 3150000, 3200000, 3250000, 3300000, 3350000, 3400000, 3450000,
-        3500000, 3550000, 3600000, 3650000, 3700000, 3750000, 3800000, 3850000, 3900000, 3950000,
-        4000000, 4050000, 4100000, 4150000, 4200000, 4250000, 4300000, 4350000, 4400000, 4450000,
-        4500000, 4550000, 4600000, 4650000, 4700000, 4750000, 4800000, 4850000, 4900000, 4950000
-    ]
+    # Get last 50 bars
+    prices = hist["Close"].tolist()[-50:]
+    volumes = hist["Volume"].tolist()[-50:]
+
+    if len(prices) < 15:
+        raise MarketDataUnavailable(
+            f"insufficient {ticker} price history: got {len(prices)} periods, need at least 15")
+
     return prices, volumes, list(range(len(prices)))
 
 

@@ -7,6 +7,7 @@ position sizing, exit strategy, and upcoming catalysts.
 """
 import json
 import os
+from datetime import datetime, timezone
 from typing import Dict, List
 
 from context.market_context import MarketContext
@@ -57,6 +58,12 @@ class FinalDecisionEngine:
         
         # Build comprehensive output
         output = {
+            # Which ticker this decision is for and when it was made. Readers
+            # (cma_lab/trade_intent.load_decision) refuse a decision whose
+            # ticker doesn't match or that is stale, since this one file is
+            # shared by every ticker in the basket.
+            "ticker": context.ticker,
+            "generated_at": datetime.now(timezone.utc).isoformat(),
             "timestamp": context.market_snapshot.get("timestamp", ""),
             "final_score": round(final_score, 1),
             "decision": decision,

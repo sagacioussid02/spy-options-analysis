@@ -28,6 +28,7 @@ from pathlib import Path
 import lessons as lessons_store
 from chunk6_read_agent import READ_TOOLS
 from execution import ACCOUNT, J, LIVE_EXECUTION, LIVE_MAX_SHARES, execute_approved, h_propose
+from trade_intent import describe_decision_for_agents
 from lab import (
     ROBINHOOD_MCP_URL,
     TICKER,
@@ -157,7 +158,9 @@ def _read(path: Path, limit: int = 6000) -> str:
     return path.read_text()[:limit] if path.exists() else f"(not found: {path.name})"
 
 
-def h_engine(_i): return _read(REPO_ROOT / "spy_decision_engine" / "reports" / "final_decision.json")
+def h_engine(_i):
+    data, problem = describe_decision_for_agents()
+    return problem if data is None else json.dumps(data, indent=2)[:6000]
 def h_summary(_i): return json.dumps(J.summarize(), indent=2)
 def h_recent(_i): return json.dumps(J.recent(8), indent=2)
 def h_lessons(_i): return lessons_store.read_lessons()
