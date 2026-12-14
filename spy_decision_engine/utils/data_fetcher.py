@@ -250,54 +250,41 @@ def get_historical_spy_data(ticker: str = "SPY") -> Tuple[List[float], List[floa
 
 
 def get_vix() -> float:
-    """Get VIX value from yfinance. Returns mock data if unavailable."""
+    """Get the latest VIX close from yfinance. Raises MarketDataUnavailable
+    rather than inventing a value."""
     if not YFINANCE_AVAILABLE:
-        return 16.8  # Mock fallback
-    
+        raise MarketDataUnavailable("yfinance is not installed; refusing to use a mock VIX")
     try:
-        vix = yf.Ticker("^VIX")
-        data = vix.history(period="1d")
-        if not data.empty:
-            return float(data["Close"].iloc[-1])
+        data = yf.Ticker("^VIX").history(period="1d")
     except Exception as e:
-        logger.warning(f"Error fetching VIX: {e}")
-    
-    return 16.8  # Mock fallback
+        raise MarketDataUnavailable(f"error fetching VIX: {e}") from e
+    if data.empty:
+        raise MarketDataUnavailable("no VIX data returned from yfinance")
+    return float(data["Close"].iloc[-1])
 
 
 def get_spy_iv_percentile() -> float:
     """
     Get SPY implied volatility percentile.
     
-    Note: yfinance doesn't directly provide historical IV percentile.
-    This would require options chain analysis or external data source.
-    For now, using mock data. To improve:
-    - Fetch SPY option chain and calculate IV from bid/ask spreads
-    - Store historical IV data to calculate percentile
+    Note: yfinance doesn't directly provide historical IV percentile, so this
+    is a heuristic estimated from the nearest-expiry SPY call bid/ask spreads.
+    Raises MarketDataUnavailable rather than inventing a value.
     """
     if not YFINANCE_AVAILABLE:
-        return 42.0  # Mock fallback
-    
+        raise MarketDataUnavailable("yfinance is not installed; refusing to use a mock IV percentile")
     try:
-        # Alternative approach: estimate IV percentile from options spreads
         spy = yf.Ticker("SPY")
-        # Get nearest expiry with options
         expirations = spy.options
-        if expirations:
-            opts = spy.option_chain(expirations[0])
-            calls = opts.calls
-            
-            if not calls.empty:
-                # Use bid-ask spread as proxy for IV (larger spread = higher IV)
-                calls["spread"] = calls["ask"] - calls["bid"]
-                avg_spread = calls["spread"].mean()
-                # Simple heuristic: higher spread = higher IV
-                iv_percentile = min(100, (avg_spread * 10))  # Scale to 0-100
-                return round(iv_percentile, 1)
+        calls = spy.option_chain(expirations[0]).calls if expirations else None
     except Exception as e:
-        logger.warning(f"Error calculating IV percentile: {e}")
-    
-    return 42.0  # Mock fallback
+        raise MarketDataUnavailable(f"error fetching SPY option chain for IV percentile: {e}") from e
+    if calls is None or calls.empty:
+        raise MarketDataUnavailable("no SPY option chain returned for IV percentile")
+    # Use bid-ask spread as proxy for IV (larger spread = higher IV)
+    avg_spread = (calls["ask"] - calls["bid"]).mean()
+    iv_percentile = min(100, (avg_spread * 10))  # Scale to 0-100
+    return round(iv_percentile, 1)
 
 
 def get_option_chain_data(strike: int, expiry: str, ticker: str = "SPY") -> Dict:

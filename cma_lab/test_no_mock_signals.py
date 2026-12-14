@@ -117,6 +117,41 @@ class NoMockMarketDataTests(unittest.TestCase):
         for name in ("_get_mock_historical_spy_data", "_get_mock_market_data", "_get_mock_headlines"):
             self.assertFalse(hasattr(data_fetcher, name), name)
 
+    def test_failed_vix_fetch_raises_instead_of_a_made_up_vix(self):
+        with patch.object(data_fetcher, "yf", self.fake_yf(error=RuntimeError("timeout")), create=True), \
+                patch.object(data_fetcher, "YFINANCE_AVAILABLE", True):
+            with self.assertRaisesRegex(data_fetcher.MarketDataUnavailable, "VIX"):
+                data_fetcher.get_vix()
+
+    def test_empty_vix_history_raises(self):
+        with patch.object(data_fetcher, "yf", self.fake_yf(history=MagicMock(empty=True)), create=True), \
+                patch.object(data_fetcher, "YFINANCE_AVAILABLE", True):
+            with self.assertRaisesRegex(data_fetcher.MarketDataUnavailable, "no VIX data"):
+                data_fetcher.get_vix()
+
+    def test_iv_percentile_without_an_option_chain_raises(self):
+        yf = MagicMock()
+        yf.Ticker.return_value.options = ()
+        with patch.object(data_fetcher, "yf", yf, create=True), \
+                patch.object(data_fetcher, "YFINANCE_AVAILABLE", True):
+            with self.assertRaisesRegex(data_fetcher.MarketDataUnavailable, "IV percentile"):
+                data_fetcher.get_spy_iv_percentile()
+
+    def test_iv_percentile_fetch_error_raises(self):
+        yf = MagicMock()
+        yf.Ticker.side_effect = RuntimeError("429")
+        with patch.object(data_fetcher, "yf", yf, create=True), \
+                patch.object(data_fetcher, "YFINANCE_AVAILABLE", True):
+            with self.assertRaises(data_fetcher.MarketDataUnavailable):
+                data_fetcher.get_spy_iv_percentile()
+
+    def test_missing_yfinance_raises_for_vix_and_iv(self):
+        with patch.object(data_fetcher, "YFINANCE_AVAILABLE", False):
+            with self.assertRaises(data_fetcher.MarketDataUnavailable):
+                data_fetcher.get_vix()
+            with self.assertRaises(data_fetcher.MarketDataUnavailable):
+                data_fetcher.get_spy_iv_percentile()
+
 
 class InterruptedRunTests(unittest.TestCase):
     def setUp(self):

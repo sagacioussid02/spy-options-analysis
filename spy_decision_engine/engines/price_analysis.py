@@ -35,12 +35,9 @@ class PriceAnalysisEngine:
         # Calculate support/resistance levels
         support, resistance = self._calculate_levels(daily_data)
         
-        # Get volatility (from data_fetcher or mock)
-        try:
-            from utils.data_fetcher import get_vix
-            volatility = get_vix()
-        except:
-            volatility = 15
+        # Real VIX only; MarketDataUnavailable fails this ticker's run.
+        from utils.data_fetcher import get_vix
+        volatility = get_vix()
         
         # Get options pricing context (if available)
         option_strike = current_price
