@@ -2,7 +2,7 @@
 Price Analysis Engine
 
 Fetches pricing data and provides buy/sell price recommendations
-based on technical levels, volatility, and options premiums.
+based on technical levels and volatility.
 """
 import json
 import os
@@ -39,12 +39,6 @@ class PriceAnalysisEngine:
         from utils.data_fetcher import get_vix
         volatility = get_vix()
         
-        # Get options pricing context (if available)
-        option_strike = current_price
-        option_premium = 5.5
-        bid_ask = {"bid": 5.54, "ask": 5.63}
-        theta_risk = "MODERATE"
-        
         # Build pricing recommendations
         output = {
             "current_price": round(current_price, 2),
@@ -59,12 +53,6 @@ class PriceAnalysisEngine:
                 "volatility": round(volatility, 2),
                 "position_size_pct": self._calculate_position_size(volatility),
                 "rationale": self._position_sizing_rationale(volatility),
-            },
-            "options_context": {
-                "strike": option_strike,
-                "premium": round(option_premium, 2),
-                "bid_ask_spread": bid_ask,
-                "theta_risk": theta_risk,
             },
             "buy_decision": self._get_buy_decision(
                 current_price, support, vwap, rsi, 

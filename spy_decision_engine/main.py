@@ -2,7 +2,7 @@
 """
 SPY Options Decision Engine - Main Orchestrator
 
-Local, modular decision support system for SPY options trading.
+Local, modular decision support system for equity (share) trading.
 Runs all engines in sequence with context-based communication.
 """
 
@@ -19,7 +19,6 @@ from engines.event_driven import EventDrivenEngine
 from engines.spy_momentum import SPYMomentumEngine
 from engines.price_analysis import PriceAnalysisEngine
 from engines.volatility_filter import VolatilityFilterEngine
-from engines.options_whatif import OptionsWhatIfEngine
 from engines.final_decision import FinalDecisionEngine
 from database import DecisionDatabase
 from utils.dashboard_updater import DashboardUpdater
@@ -87,13 +86,10 @@ def main():
         print()
         
         # Stage 3: Continue if momentum is bullish
-        print("📊 Stage 3: Options Analysis")
+        print("📊 Stage 3: Volatility Check")
         print("-" * 70)
         
         VolatilityFilterEngine().run(context)
-        print()
-        
-        OptionsWhatIfEngine().run(context)
         print()
         
         # Stage 4: Final decision

@@ -168,7 +168,7 @@ def h_get_risk_settings(_inp: dict) -> str:
         f"  max_shares    : {cfg.max_quantity:g} per order\n"
         f"  notional_cap  : ${cfg.max_notional_per_order:g} per order\n"
         f"  kill_switch   : {cfg.kill_switch}\n"
-        f"  locked policy : equity_only={cfg.equity_only}, symbols={list(cfg.symbol_whitelist)}, "
+        f"  locked policy : shares only, symbols={list(cfg.symbol_whitelist)}, "
         f"sides={list(cfg.allowed_sides)}\n"
         f"  HARD CAPS     : max {HARD_MAX_QUANTITY} shares, ${HARD_MAX_NOTIONAL:g} notional"
     )
@@ -211,8 +211,8 @@ def h_set_risk_parameter(inp: dict) -> str:
                 else "Done: kill switch OFF — orders allowed (still gated + your approval).")
 
     if param in ("equity_only", "options", "option"):
-        return ("Rejected: options trading is disabled by policy and cannot be "
-                "enabled from chat.")
+        return ("Rejected: this system trades shares only; options trading is "
+                "not supported.")
 
     return (f"Rejected: unknown parameter '{param}'. Allowed: risk_appetite, "
             f"max_shares, kill_switch.")

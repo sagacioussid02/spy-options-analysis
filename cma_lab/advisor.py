@@ -179,7 +179,7 @@ def h_standing(_i) -> str:
 def h_risk(_i):
     c = load_risk_config()
     return (f"max_shares={c.max_quantity:g}, notional_cap=${c.max_notional_per_order:g}, "
-            f"kill_switch={c.kill_switch}, equity_only={c.equity_only} (locked), "
+            f"kill_switch={c.kill_switch}, shares only (locked), "
             f"symbols={list(c.symbol_whitelist)}, sides={list(c.allowed_sides)}")
 
 

@@ -1,20 +1,19 @@
 """
 Volatility Filter Engine
 
-Penalizes options buying in high volatility environments.
-Uses VIX and implied volatility percentile.
+Penalizes buying in high volatility environments, using VIX.
 """
 import json
 import os
 from typing import Dict
 
 from context.market_context import MarketContext
-from utils.data_fetcher import get_vix, get_spy_iv_percentile
+from utils.data_fetcher import get_vix
 import config
 
 
 class VolatilityFilterEngine:
-    """Analyzes volatility and applies penalties for options trading."""
+    """Analyzes volatility and applies a score penalty when VIX is high."""
     
     def run(self, context: MarketContext) -> None:
         """
@@ -25,21 +24,11 @@ class VolatilityFilterEngine:
         """
         # Fetch volatility data
         vix = get_vix()
-        iv_percentile = get_spy_iv_percentile()
-        
-        # Calculate penalty
-        penalty = 0.0
-        options_favorable = True
         
         # VIX penalty
+        penalty = 0.0
         if vix > config.VIX_HIGH_THRESHOLD:
             penalty += (vix - config.VIX_HIGH_THRESHOLD) * 0.01
-            options_favorable = False
-        
-        # IV percentile penalty
-        if iv_percentile > config.IV_PERCENTILE_HIGH_THRESHOLD:
-            penalty += 0.15
-            options_favorable = False
         
         # Cap penalty at 0.4
         penalty = min(penalty, 0.4)
@@ -47,8 +36,6 @@ class VolatilityFilterEngine:
         # Build output
         output = {
             "vix": round(vix, 1),
-            "iv_percentile": round(iv_percentile, 1),
-            "options_favorable": options_favorable,
             "penalty": round(penalty, 2),
         }
         

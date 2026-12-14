@@ -60,7 +60,6 @@ class _RiskConfig:
     max_quantity = 5
     max_notional_per_order = 1500.0
     kill_switch = False
-    equity_only = True
 
 
 risk_gate.load_risk_config = lambda: _RiskConfig()

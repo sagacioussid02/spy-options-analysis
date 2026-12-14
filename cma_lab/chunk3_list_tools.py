@@ -74,18 +74,6 @@ async def main() -> None:
         print("No obviously state-changing tools matched the name heuristic — "
               "inspect the descriptions above to find the order-placement tool.")
 
-    # Options rollout detector: agentic options trading is phased, so just check
-    # whether the option-order tool has appeared for your account yet.
-    names = {t.name for t in tools}
-    print("\n" + "=" * 60)
-    if "place_option_order" in names:
-        print("OPTIONS ORDERING: ✅ AVAILABLE — place_option_order is present. "
-              "Your SPY options strategy can execute through this account.")
-    else:
-        print("OPTIONS ORDERING: ⏳ NOT YET — no place_option_order for this "
-              "account (agentic options is still rolling out). Equity only for now. "
-              "Re-run this script periodically to detect when it turns on.")
-
 
 if __name__ == "__main__":
     asyncio.run(main())

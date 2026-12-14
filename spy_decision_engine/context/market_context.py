@@ -19,5 +19,4 @@ class MarketContext:
         self.news_sentiment = None
         self.spy_momentum = None
         self.volatility = None
-        self.options_analysis = None
         self.final_decision = None

@@ -187,7 +187,7 @@ def get_risk_settings() -> dict[str, Any]:
     cfg = load_risk_config()
     return {
         "kill_switch": cfg.kill_switch,
-        "equity_only": cfg.equity_only,
+        "shares_only": True,
         "symbols": list(cfg.symbol_whitelist),
         "allowed_sides": list(cfg.allowed_sides),
         "max_quantity": cfg.max_quantity,

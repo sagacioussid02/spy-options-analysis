@@ -33,12 +33,6 @@ RSI_BULLISH_MAX = 80
 
 # Volatility thresholds
 VIX_HIGH_THRESHOLD = 20.0
-IV_PERCENTILE_HIGH_THRESHOLD = 70
-
-# Option parameters (can be overridden)
-DEFAULT_OPTION_STRIKE = 688
-DEFAULT_OPTION_EXPIRY = "2026-01-09"
-DEFAULT_OPTION_TYPE = "CALL"
 
 # News sentiment keywords
 POSITIVE_KEYWORDS = [

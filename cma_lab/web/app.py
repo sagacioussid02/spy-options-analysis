@@ -196,6 +196,6 @@ def risk():
         "max_shares": c.max_quantity,
         "notional_cap": c.max_notional_per_order,
         "kill_switch": c.kill_switch,
-        "equity_only": c.equity_only,
+        "shares_only": True,
         "live": advisor.LIVE_EXECUTION,
     }

@@ -20,7 +20,7 @@ This repo runs multi-ticker analysis through **Claude Managed Agents (CMA)** and
 
 `cma_lab/run_basket.sh` refreshes analysis, runs one committee debate per basket ticker, and sweeps simulated positions. The LaunchAgent is `cma_lab/launchd/com.sidd.spy.basket.plist`; it runs weekdays at 07:40 local time when installed and the Mac is awake. It sets `SPY_SIM_ONLY=1`, which downgrades live-tagged proposals to simulation and skips live positions in the sweep.
 
-This is suitable for demonstrating the decision loop, not for unattended real-money execution. Before enabling live automation, broker order acceptance/fill reconciliation and alerting must be implemented; a successful place-order response is not proof of a fill. Equity-only; options orders remain disabled.
+This is suitable for demonstrating the decision loop, not for unattended real-money execution. Before enabling live automation, broker order acceptance/fill reconciliation and alerting must be implemented; a successful place-order response is not proof of a fill. Shares only: options are not supported, and the risk gate denies every option order tool.
 
 ## Sutra MCP Server
 

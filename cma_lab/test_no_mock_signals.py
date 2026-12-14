@@ -129,28 +129,10 @@ class NoMockMarketDataTests(unittest.TestCase):
             with self.assertRaisesRegex(data_fetcher.MarketDataUnavailable, "no VIX data"):
                 data_fetcher.get_vix()
 
-    def test_iv_percentile_without_an_option_chain_raises(self):
-        yf = MagicMock()
-        yf.Ticker.return_value.options = ()
-        with patch.object(data_fetcher, "yf", yf, create=True), \
-                patch.object(data_fetcher, "YFINANCE_AVAILABLE", True):
-            with self.assertRaisesRegex(data_fetcher.MarketDataUnavailable, "IV percentile"):
-                data_fetcher.get_spy_iv_percentile()
-
-    def test_iv_percentile_fetch_error_raises(self):
-        yf = MagicMock()
-        yf.Ticker.side_effect = RuntimeError("429")
-        with patch.object(data_fetcher, "yf", yf, create=True), \
-                patch.object(data_fetcher, "YFINANCE_AVAILABLE", True):
-            with self.assertRaises(data_fetcher.MarketDataUnavailable):
-                data_fetcher.get_spy_iv_percentile()
-
-    def test_missing_yfinance_raises_for_vix_and_iv(self):
+    def test_missing_yfinance_raises_for_vix(self):
         with patch.object(data_fetcher, "YFINANCE_AVAILABLE", False):
             with self.assertRaises(data_fetcher.MarketDataUnavailable):
                 data_fetcher.get_vix()
-            with self.assertRaises(data_fetcher.MarketDataUnavailable):
-                data_fetcher.get_spy_iv_percentile()
 
 
 class InterruptedRunTests(unittest.TestCase):

@@ -11,8 +11,9 @@ Design principle from the migration plan: "Risk gate validates limits and accoun
 constraints before execution." Keep this as code, never as an LLM agent — limits
 must be unbypassable.
 
-It is ORDER-TOOL-AGNOSTIC: it recognizes equity AND option order tools by name,
-so it already protects place_option_order the moment Robinhood enables it.
+This system trades shares only. Every option order tool (any tool whose name
+mentions "option") is denied outright, so enabling options on the Robinhood
+account can never let an agent trade them.
 """
 from __future__ import annotations
 
@@ -27,26 +28,30 @@ from store import store
 # own TICKER constant uses, so risk_gate and every agent agree on it.
 TICKER = lab_env("TICKER", "SPY")
 
-# Tool-name classification (covers the rolling-out option tools too).
-PLACE_TOOLS = {"place_equity_order", "place_option_order"}
-CANCEL_TOOLS = {"cancel_equity_order", "cancel_option_order"}
-SIMULATE_TOOLS = {"review_equity_order", "review_option_order"}  # no state change
+# Tool-name classification (equity only).
+PLACE_TOOLS = {"place_equity_order"}
+CANCEL_TOOLS = {"cancel_equity_order"}
+SIMULATE_TOOLS = {"review_equity_order"}  # no state change
 
 
 @dataclass
 class RiskConfig:
     """Hard limits. Tune per your risk tolerance; these are conservative."""
     kill_switch: bool = False              # True => block ALL order activity
-    equity_only: bool = True               # True => block ALL option order tools (stocks only)
     symbol_whitelist: tuple = tuple(TICKER_BASKET)  # only these underlyings may be traded
     allowed_sides: tuple = ("buy",)        # long-only (Robinhood agentic = long only anyway)
-    max_quantity: float = 5                # max contracts (options) or shares (equity) per order
+    max_quantity: float = 5                # max shares per order
     max_notional_per_order: float = 1500.0 # $ cap per order; a usable price is required (fail closed without one)
     allow_simulations: bool = True         # review_* (dry-run) calls allowed
 
 
-# Option order tools — blocked entirely while RiskConfig.equity_only is True.
+# Option order tools Robinhood exposes or may expose. Always denied; is_option_tool
+# also catches any future tool whose name mentions options.
 OPTION_ORDER_TOOLS = {"place_option_order", "review_option_order", "cancel_option_order"}
+
+
+def is_option_tool(tool_name: str) -> bool:
+    return tool_name in OPTION_ORDER_TOOLS or "option" in (tool_name or "").lower()
 
 
 @dataclass
@@ -75,15 +80,13 @@ def evaluate(tool_name: str, tool_input: dict, cfg: RiskConfig) -> RiskDecision:
     """
     tool_input = tool_input or {}
 
+    # 0. Options are not traded by this system, ever.
+    if is_option_tool(tool_name):
+        return RiskDecision(False, ["options trading is not supported: this system trades shares only"])
+
     # 1. Kill switch: blocks every state-changing order tool, unconditionally.
     if cfg.kill_switch and (tool_name in PLACE_TOOLS or tool_name in CANCEL_TOOLS):
         return RiskDecision(False, ["KILL SWITCH active — all order activity blocked"])
-
-    # 1b. Equity-only mode: agents trade STOCKS, not options. Hard-blocks every
-    # option order tool even after Robinhood enables them — flip equity_only to
-    # False (deliberately) when you're ready to let the agent trade options.
-    if cfg.equity_only and tool_name in OPTION_ORDER_TOOLS:
-        return RiskDecision(False, ["equity-only mode: option trading disabled for agents"])
 
     # 2. Cancels reduce risk — always permit (unless kill switch already blocked).
     if tool_name in CANCEL_TOOLS:
@@ -101,14 +104,14 @@ def evaluate(tool_name: str, tool_input: dict, cfg: RiskConfig) -> RiskDecision:
 
     # 5. It's a real order. Run the hard checks.
     reasons: list = []
-    symbol = str(tool_input.get("symbol") or tool_input.get("underlying") or "").upper()
+    symbol = str(tool_input.get("symbol") or "").upper()
     side = str(tool_input.get("side") or "").lower()
-    qty = _num(tool_input.get("quantity") or tool_input.get("contracts") or tool_input.get("shares"))
+    qty = _num(tool_input.get("quantity") or tool_input.get("shares"))
     price = _num(tool_input.get("price") or tool_input.get("limit_price"))
 
     whitelist = {s.upper() for s in cfg.symbol_whitelist}
     if not symbol:
-        reasons.append("no symbol/underlying present in order")
+        reasons.append("no symbol present in order")
     elif symbol not in whitelist:
         reasons.append(f"symbol {symbol!r} not in whitelist {sorted(whitelist)}")
 
@@ -122,7 +125,7 @@ def evaluate(tool_name: str, tool_input: dict, cfg: RiskConfig) -> RiskDecision:
     elif qty <= 0:
         reasons.append(f"quantity {qty:g} must be positive")
 
-    # Notional check. Options carry a 100x multiplier. A place order with a
+    # Notional check. A place order with a
     # quantity but NO usable price used to skip this check entirely — and a
     # market order carries no limit price, so the cap was bypassable through
     # any market order (issue #4). Call sites now attach a reference price
@@ -135,8 +138,7 @@ def evaluate(tool_name: str, tool_input: dict, cfg: RiskConfig) -> RiskDecision:
                 "denied (fail closed)"
             )
         else:
-            multiplier = 100 if tool_name == "place_option_order" else 1
-            notional = price * qty * multiplier
+            notional = price * qty
             if notional > cfg.max_notional_per_order:
                 reasons.append(
                     f"notional ${notional:,.0f} exceeds cap ${cfg.max_notional_per_order:,.0f}"
@@ -196,8 +198,8 @@ def save_overrides(overrides: dict) -> None:
 
 def load_risk_config() -> RiskConfig:
     """Build the effective RiskConfig: conservative defaults, with copilot
-    overrides applied and clamped to the hard ceilings. equity_only and the
-    SPY/long-only posture are POLICY-LOCKED — never overridable from chat."""
+    overrides applied and clamped to the hard ceilings. The shares-only,
+    long-only posture is POLICY-LOCKED — never overridable from chat."""
     cfg = RiskConfig()
     ov = load_overrides()
 
@@ -213,7 +215,6 @@ def load_risk_config() -> RiskConfig:
     if "kill_switch" in ov:
         cfg.kill_switch = bool(ov["kill_switch"])
 
-    cfg.equity_only = True  # locked: options stay off regardless of overrides
     return cfg
 
 
@@ -225,7 +226,7 @@ if __name__ == "__main__":
         ("place_equity_order", {"symbol": "TSLA", "side": "buy", "quantity": 1}),       # bad symbol
         ("place_equity_order", {"symbol": "SPY", "side": "sell", "quantity": 1}),        # bad side
         ("place_equity_order", {"symbol": "SPY", "side": "buy", "quantity": 50}),        # too many
-        ("place_option_order", {"underlying": "SPY", "side": "buy", "contracts": 2, "price": 3.0}),  # blocked: equity-only
+        ("place_option_order", {"underlying": "SPY", "side": "buy", "contracts": 2, "price": 3.0}),  # blocked: shares only
         ("review_equity_order", {"symbol": "SPY", "side": "buy", "quantity": 100}),      # dry-run ok
         ("get_portfolio", {"account_number": "123"}),                                     # read, out of scope
     ]
@@ -240,7 +241,3 @@ if __name__ == "__main__":
     print(evaluate("place_equity_order", {"symbol": "SPY", "side": "buy", "quantity": 1}, kcfg))
     print(evaluate("cancel_equity_order", {"account_number": "1", "order_id": "x"}, kcfg))
 
-    print("\n--- options ENABLED (equity_only=False): notional check resumes ---")
-    ocfg = RiskConfig(equity_only=False)
-    print(evaluate("place_option_order", {"underlying": "SPY", "side": "buy", "contracts": 2, "price": 9.0}, ocfg))  # $1800 > cap
-    print(evaluate("place_option_order", {"underlying": "SPY", "side": "buy", "contracts": 2, "price": 3.0}, ocfg))  # ok ($600)

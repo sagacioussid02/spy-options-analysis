@@ -261,7 +261,7 @@ def manifest(tools: tuple[Tool, ...]) -> dict[str, Any]:
         "sutra_manifest_version": 1,
         "project": {
             "name": PROJECT_NAME,
-            "description": "SPY options desk: engine signals, journal, broker reads and pre-trade "
+            "description": "Equity trading desk: engine signals, journal, broker reads and pre-trade "
                            "analysis. Orders only through place_desk_order, when the operator "
                            "has turned Sutra trading on.",
         },

@@ -8,8 +8,7 @@ into an actual (gated, approved) order. Keeping this object in the middle means
 the engine never needs to know about Robinhood, and the agent never needs to know
 about RSI/EMA/sentiment.
 
-Equity-flavored for the initial start (stocks, not options). When you turn options
-back on, add option_type/strike/expiry fields here and a build_option_intent().
+Shares only: this system does not trade options.
 """
 from __future__ import annotations
 

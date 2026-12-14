@@ -2,7 +2,7 @@
 Final Decision Engine
 
 Aggregates all engine outputs and produces final recommendation.
-Includes comprehensive analysis: sentiment per stock, risk/reward, Greeks estimates,
+Includes comprehensive analysis: sentiment per stock, risk/reward,
 position sizing, exit strategy, and upcoming catalysts.
 """
 import json
@@ -108,9 +108,6 @@ class FinalDecisionEngine:
                 "risk_per_trade": self._calculate_risk_per_trade(context),
             },
             
-            # Options Greeks (estimated)
-            "options_greeks": self._estimate_greeks(context),
-            
             # Event-driven analysis
             "event_analysis": self._build_event_analysis(context),
             
@@ -120,13 +117,6 @@ class FinalDecisionEngine:
                 "take_profit_target": self._calculate_take_profit(context),
                 "stop_loss_level": self._calculate_stop_loss(context),
                 "risk_reward_ratio": self._calculate_rr_ratio(context),
-            },
-            
-            # Time decay considerations
-            "time_decay": {
-                "days_to_expiry": self._days_to_expiry(context),
-                "theta_daily": self._estimate_theta(context),
-                "theta_warning": "High" if self._estimate_theta(context) > 0.5 else "Moderate",
             },
             
             # Key bullish factors
@@ -154,9 +144,6 @@ class FinalDecisionEngine:
                 "explanation": self._build_explanation(context, decision),
                 "next_review": "Monitor momentum and sentiment daily; reassess if RSI crosses 70 or 30"
             },
-            
-            # Specific options to buy
-            "options_what_if": context.options_whatif.get("recommended_contract", {}) if hasattr(context, 'options_whatif') else {}
         }
         
         # Write to context
@@ -213,17 +200,6 @@ class FinalDecisionEngine:
             return round(shares * current_price, 2)
         return 500.0  # Default small position
     
-    def _estimate_greeks(self, context: MarketContext) -> Dict:
-        """Estimate options Greeks based on available data."""
-        # These are rough estimates
-        return {
-            "delta": 0.65,  # ATM call roughly 0.5-0.7
-            "gamma": 0.008,  # ATM call 
-            "theta": -0.05,  # Daily theta decay
-            "vega": 0.15,  # Sensitivity to VIX
-            "note": "These are estimates; actual Greeks depend on exact strike and DTE"
-        }
-    
     def _calculate_take_profit(self, context: MarketContext) -> float:
         """Calculate take profit target."""
         current = context.price_analysis.get("current_price", 0)
@@ -258,17 +234,6 @@ class FinalDecisionEngine:
         
         ratio = profit / risk
         return f"1:{round(ratio, 2)}"
-    
-    def _days_to_expiry(self, context: MarketContext) -> int:
-        """Estimate days to options expiry."""
-        # Typically trade 7-30 DTE
-        return 7
-    
-    def _estimate_theta(self, context: MarketContext) -> float:
-        """Estimate daily theta decay."""
-        # Per $100 of premium, roughly 5-10% decay per day for close to expiry
-        premium = context.options_whatif.get("current_premium", 5.5) if hasattr(context, 'options_whatif') else 5.5
-        return round(premium * 0.08, 3)  # Rough 8% daily decay
     
     def _get_bullish_factors(self, context: MarketContext) -> List[str]:
         """List all bullish signals."""
@@ -401,10 +366,10 @@ class FinalDecisionEngine:
             explanation.append("News sentiment is neutral")
         
         # Volatility
-        if context.volatility.get("options_favorable", True):
-            explanation.append("Volatility environment is favorable for options")
-        else:
+        if context.volatility.get("penalty", 0) > 0:
             explanation.append("Volatility is elevated - consider smaller position")
+        else:
+            explanation.append("Volatility is normal")
         
         return explanation
     
@@ -451,7 +416,7 @@ class FinalDecisionEngine:
         
         summary = []
         summary.append("=" * 70)
-        summary.append(f"SPY OPTIONS TRADING DECISION - {display_timestamp}")
+        summary.append(f"{output.get('ticker', 'SPY')} TRADING DECISION - {display_timestamp}")
         summary.append("=" * 70)
         summary.append("")
         
@@ -463,7 +428,7 @@ class FinalDecisionEngine:
         
         # What does this mean?
         decision_meaning = {
-            "BUY": "✅ CONDITIONS ARE FAVORABLE - Consider buying call options",
+            "BUY": "✅ CONDITIONS ARE FAVORABLE - Consider buying shares",
             "BUY SMALL": "✅ WEAK BUY - Buy small position if comfortable",
             "HOLD": "⏸️  NEUTRAL - Wait for clearer signal before trading",
             "SELL SMALL": "⚠️  WEAK SELL - Small short position only",
@@ -473,97 +438,8 @@ class FinalDecisionEngine:
         summary.append(f"  {decision_meaning.get(decision, 'Monitor market conditions')}")
         summary.append("")
         
-        # SPECIFIC OPTIONS TO BUY - Get from options report
-        summary.append("🎯 SPECIFIC OPTIONS TO BUY (FASTEST CHOICE)")
-        summary.append("-" * 70)
-        options_data = output.get("options_what_if", {})
-        if options_data:
-            strike = options_data.get("strike", "N/A")
-            expiry = options_data.get("expiry", "N/A")
-            current_premium = options_data.get("current_premium", "N/A")
-            bid = options_data.get("bid_ask", {}).get("bid", "N/A")
-            ask = options_data.get("bid_ask", {}).get("ask", "N/A")
-            
-            # Calculate DTE (days to expiration)
-            from datetime import datetime
-            try:
-                expiry_date = datetime.strptime(expiry, "%Y-%m-%d")
-                dte = (expiry_date - now).days
-            except:
-                dte = "N/A"
-            
-            summary.append(f"  Strike Price: ${strike}")
-            summary.append(f"  Expiration: {expiry} ({dte} days)")
-            summary.append(f"  Current Premium: ${current_premium}")
-            summary.append(f"  Bid/Ask: ${bid} / ${ask}")
-            summary.append("")
-            summary.append("  HOW TO BUY:")
-            summary.append(f"    1. Open your broker (Tastytrade, Robinhood, etc.)")
-            summary.append(f"    2. Search for 'SPY ${strike} Call {expiry}'")
-            summary.append(f"    3. Buy at price between ${bid} and ${ask}")
-            summary.append(f"    4. Set limit buy at ${bid} (to get best price)")
-            summary.append("")
-            
-            # Show profit scenarios
-            profit_scenarios = options_data.get("profit_if_bought", {})
-            if profit_scenarios:
-                summary.append("  PROFIT SCENARIOS:")
-                for days_out, profit_price in sorted(profit_scenarios.items()):
-                    summary.append(f"    • If SPY goes up over {days_out}: Premium could be ${profit_price}")
-                summary.append("")
-        else:
-            # Try to load from JSON file directly if not in output
-            try:
-                import json
-                import os
-                options_file = os.path.join(os.path.dirname(__file__), '..', 'reports', 'options.json')
-                if os.path.exists(options_file):
-                    with open(options_file, 'r') as f:
-                        options_json = json.load(f)
-                    
-                    strike = options_json.get("strike", "N/A")
-                    expiry = options_json.get("expiry", "N/A")
-                    current_premium = options_json.get("current_premium", "N/A")
-                    bid = options_json.get("bid_ask", {}).get("bid", "N/A")
-                    ask = options_json.get("bid_ask", {}).get("ask", "N/A")
-                    
-                    # Calculate DTE
-                    from datetime import datetime
-                    try:
-                        expiry_date = datetime.strptime(expiry, "%Y-%m-%d")
-                        dte = (expiry_date - now).days
-                    except:
-                        dte = "N/A"
-                    
-                    summary.append(f"  🎯 BUY THIS OPTION (Recommended):")
-                    summary.append(f"     Strike: ${strike} Call")
-                    summary.append(f"     Expires: {expiry} ({dte} days from now)")
-                    summary.append(f"     Current Price: ${current_premium}")
-                    summary.append(f"     Bid/Ask: ${bid} / ${ask}")
-                    summary.append("")
-                    summary.append("  HOW TO BUY IN YOUR BROKER:")
-                    summary.append(f"    1. Open Tastytrade, Robinhood, or your broker app")
-                    summary.append(f"    2. Search for: SPY ${strike} Call {expiry}")
-                    summary.append(f"    3. Click BUY CALL")
-                    summary.append(f"    4. Enter quantity (e.g., 1 contract)")
-                    summary.append(f"    5. Set limit order at ${bid} (to get the best price)")
-                    summary.append(f"    6. Click SEND ORDER")
-                    summary.append("")
-                    
-                    # Show profit scenarios
-                    profit_scenarios = options_json.get("profit_if_bought", {})
-                    if profit_scenarios:
-                        summary.append("  📈 EXPECTED PROFIT if SPY goes UP:")
-                        for days_out, profit_price in sorted(profit_scenarios.items()):
-                            days_num = days_out.replace('D-', '')
-                            summary.append(f"     {days_num} day(s) from now: Premium could be ${profit_price} (was ${current_premium})")
-                        summary.append("")
-            except:
-                summary.append("  (Options data loading...)")
-                summary.append("")
-        
-        # Entry & Exit Prices for SPY stock (reference)
-        summary.append("💰 SPY STOCK PRICE REFERENCE (For Context)")
+        # Entry & exit prices
+        summary.append("💰 ENTRY & EXIT PRICES")
         summary.append("-" * 70)
         entry = output.get("entry_strategy", {})
         if entry.get("current_entry"):
@@ -618,15 +494,6 @@ class FinalDecisionEngine:
                 summary.append(f"  • {factor}")
             summary.append("")
         
-        # Options Greeks
-        summary.append("⚡ OPTIONS CONSIDERATIONS")
-        summary.append("-" * 70)
-        greeks = output.get("greeks_estimates", {})
-        summary.append(f"  Time Decay (Theta): {greeks.get('theta_per_day', 'N/A')}/day")
-        summary.append(f"  Delta (Price Sensitivity): {greeks.get('delta_estimate', 'N/A')}")
-        summary.append(f"  Implied Volatility: {greeks.get('iv_estimate', 'N/A')}")
-        summary.append("")
-        
         # Action Items
         summary.append("📋 ACTION ITEMS FOR TODAY")
         summary.append("-" * 70)
@@ -640,7 +507,7 @@ class FinalDecisionEngine:
             summary.append("  2. Watch sentiment and momentum for changes")
             summary.append("  3. Don't force a trade - better opportunities tomorrow")
         elif decision in ["SELL", "SELL SMALL"]:
-            summary.append("  1. Avoid buying calls - market looks weak")
+            summary.append("  1. Avoid buying - market looks weak")
             summary.append("  2. If holding positions, consider taking profits")
             summary.append("  3. Wait for momentum to turn positive")
         summary.append("")

@@ -67,21 +67,6 @@ class DashboardUpdater:
                 return {"current_price": data.get("current_price", "N/A")}
         return {"current_price": "N/A"}
     
-    def load_trades(self):
-        """Load trades from the trades.json file."""
-        # Try multiple possible locations for trades.json
-        possible_locations = [
-            self.reports_dir / "trades.json",
-            self.reports_dir.parent / "data" / "trades.json",
-            Path(__file__).parent.parent / "data" / "trades.json"
-        ]
-        
-        for trades_file in possible_locations:
-            if trades_file.exists():
-                with open(trades_file, 'r') as f:
-                    return json.load(f)
-        return {"trades": []}
-    
     def load_holdings_comparison(self):
         """Load the top 5 holdings comparison data."""
         comparison_file = self.reports_dir / "top_5_holdings" / "top_5_comparison.json"
@@ -137,11 +122,7 @@ class DashboardUpdater:
             "BUY SMALL": "#85c929",    # Green
             "BUY_SMALL": "#85c929",    # Green (alternate format)
             "SELL": "#e74c3c",         # Red
-            "SELL_COVERED": "#e74c3c", # Red
-            "SELL COVERED": "#e74c3c", # Red (alternate format)
             "HOLD": "#f39c12",         # Orange
-            "SELL_PUT": "#3498db",     # Blue
-            "SELL PUT": "#3498db"      # Blue (alternate format)
         }
         return decision_colors.get(decision, "#95a5a6")
     
@@ -338,105 +319,6 @@ class DashboardUpdater:
         
         return f"[{momentum:.2f}, {sentiment:.2f}, {alignment:.2f}, {events:.2f}]"
     
-    def _generate_trade_rows(self, trades: dict) -> str:
-        """Generate trade table rows."""
-        trades_list = trades.get("trades", [])
-        rows = ""
-        
-        for trade in trades_list:
-            trade_id = trade.get("trade_id", "N/A")
-            strike = trade.get("strike", "N/A")
-            
-            # Handle nested entry/exit structure
-            entry = trade.get("entry", {})
-            exit_data = trade.get("exit", {})
-            
-            qty = entry.get("contracts", trade.get("quantity", 0))
-            
-            # Get entry premium - try premium_paid first, then price
-            if "premium_paid" in entry:
-                entry_premium = entry.get("premium_paid", 0)
-            else:
-                entry_premium = entry.get("price", entry.get("entry_premium", 0))
-            
-            # Check if trade is closed (has exit data with profit)
-            if exit_data and exit_data.get("profit") is not None:
-                # CLOSED TRADE
-                pnl = exit_data.get("profit", 0)
-                pnl_pct = exit_data.get("profit_pct", 0)
-                status = "✅" if pnl > 0 else "❌"
-                row_class = "trade-positive" if pnl > 0 else "trade-negative"
-                
-                # For closed trades, use exit premium
-                if "premium_sold" in exit_data:
-                    current_premium = exit_data.get("premium_sold", entry_premium)
-                    exit_premium = exit_data.get("premium_sold", entry_premium)
-                else:
-                    current_premium = exit_data.get("price", entry_premium)
-                    exit_premium = exit_data.get("price", entry_premium)
-            else:
-                # OPEN TRADE - show as current (not yet exited)
-                status = "📊"
-                # For open trades, we don't have current market premium on dashboard
-                # So show entry premium as current until exited
-                current_premium = entry_premium
-                exit_premium = entry_premium  # Not yet exited
-                pnl = 0  # Can't calculate without current market data
-                pnl_pct = 0
-                row_class = "trade-open"
-            
-            rows += f"""<tr class="{row_class}">
-            <td>{trade_id}</td>
-            <td>${strike}</td>
-            <td>{qty}</td>
-            <td>${entry_premium:.2f}</td>
-            <td>${current_premium:.2f}</td>
-            <td>${exit_premium:.2f}</td>
-            <td>${pnl:+.2f} ({pnl_pct:+.1f}%)</td>
-            <td>{status}</td>
-        </tr>"""
-        
-        return rows
-    
-    def _calculate_portfolio_stats(self, trades: dict) -> tuple:
-        """Calculate total contracts and P&L."""
-        trades_list = trades.get("trades", [])
-        total_contracts = 0
-        total_pnl = 0
-        
-        for trade in trades_list:
-            # Handle nested entry/exit structure
-            entry = trade.get("entry", {})
-            exit_data = trade.get("exit") or {}
-            
-            qty = entry.get("contracts", trade.get("quantity", 0))
-            total_contracts += qty
-            
-            # If trade has exit data with profit, use that
-            if exit_data and "profit" in exit_data:
-                total_pnl += exit_data.get("profit", 0)
-            else:
-                # Otherwise calculate from current price
-                # Try premium_paid first, then price
-                if "premium_paid" in entry:
-                    entry_price = entry.get("premium_paid", 0)
-                else:
-                    entry_price = entry.get("price", 0)
-                
-                # Try premium_sold first, then price (only if exit_data is not empty)
-                if exit_data and "premium_sold" in exit_data:
-                    current_price = exit_data.get("premium_sold", entry_price)
-                elif exit_data and "price" in exit_data:
-                    current_price = exit_data.get("price", entry_price)
-                else:
-                    current_price = entry_price
-                
-                if entry_price:
-                    pnl = (current_price - entry_price) * qty * 100
-                    total_pnl += pnl
-        
-        return total_contracts, total_pnl
-    
     def generate_html(self) -> str:
         """Generate complete dashboard HTML."""
         
@@ -445,7 +327,6 @@ class DashboardUpdater:
         sentiment = self.load_sentiment()
         momentum = self.load_momentum()
         price_analysis = self.load_price_analysis()
-        trades = self.load_trades()
         holdings_comparison = self.load_holdings_comparison()
         holdings_details = self.load_individual_holdings_details()
         
@@ -460,8 +341,6 @@ class DashboardUpdater:
         
         decision_color = self._get_decision_color(decision)
         components_data = self._generate_components_chart_data(final_decision)
-        trade_rows = self._generate_trade_rows(trades)
-        total_contracts, total_pnl = self._calculate_portfolio_stats(trades)
         
         # Current timestamp
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -769,28 +648,6 @@ class DashboardUpdater:
             {holdings_section}
             
             {detailed_holdings_section}
-            
-            <div class="analysis-section trades-section">
-                <h3>💼 Active Trades</h3>
-                <table class="trades-table">
-                    <thead>
-                        <tr>
-                            <th>Trade ID</th>
-                            <th>Strike</th>
-                            <th>Qty</th>
-                            <th>Entry Premium</th>
-                            <th>Current</th>
-                            <th>Exit</th>
-                            <th>P&L</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {trade_rows}
-                    </tbody>
-                </table>
-                <div class="trades-summary"><strong>Portfolio:</strong> {total_contracts} contracts, <span class="total-pnl">${total_pnl:+.2f}</span></div>
-            </div>
             
             <div class="footer">
                 <p>💼 Trading System Dashboard | For educational purposes only</p>

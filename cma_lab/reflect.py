@@ -11,7 +11,7 @@ then:
 Guardrails (host-side, not the model's discretion):
   - won't suggest changes until there are >= MIN_SAMPLE closed trades;
   - risk_appetite may move at most ONE notch (no jumps);
-  - everything still clamps to the hard caps; equity_only / kill switch are off-limits;
+  - everything still clamps to the hard caps; the shares-only policy / kill switch are off-limits;
   - suggestions are recorded for human approval, never auto-applied.
 
 Run on demand (or schedule weekly later):
@@ -225,7 +225,7 @@ def h_risk(_i):
     c = load_risk_config()
     return (f"appetite={_current_appetite()}, max_shares={c.max_quantity:g}, "
             f"notional_cap=${c.max_notional_per_order:g}, kill_switch={c.kill_switch}, "
-            f"equity_only={c.equity_only} (locked)")
+            f"shares only (locked)")
 
 
 def h_set_lessons(inp: dict) -> str:
