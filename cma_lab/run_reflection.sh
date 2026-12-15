@@ -14,7 +14,8 @@ if [[ "${SPY_NTFY_ENV_LOADED:-}" != "1" ]]; then
 fi
 
 {
-  "$PYTHON" cma_lab/run_health.py check-stale --max-age-hours 168 || true
+  # No check-stale here: trading runs in the cloud desk-briefing task now, not
+  # in the Mac basket, so the Mac's run_health would always look stale.
   echo "===== reflection @ $(date '+%Y-%m-%d %H:%M:%S %Z') ====="
   "$PYTHON" cma_lab/reflect.py --if-needed
   echo
