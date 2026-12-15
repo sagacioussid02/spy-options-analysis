@@ -200,6 +200,38 @@ def _analyze_trade_request(ticker: str, side: str, quantity: float,
     return review
 
 
+def _sutra_next_step(answer: dict[str, Any], confirm_tool: str | None) -> dict[str, Any]:
+    if confirm_tool is None and answer.get("review_id"):
+        answer = dict(answer)
+        answer["next_step"] = ("Ordering through Sutra is turned off (SPY_DESK_SUTRA_TRADING), so this "
+                               "can only be analysed here. Nothing has been ordered.")
+    return answer
+
+
+def _intent_buy(ticker: str, quantity: float | None, dollars: float | None,
+                confirm_tool: str | None) -> dict[str, Any]:
+    import desk_intents
+
+    # Sutra calls time out after 15 seconds: start the analysis and return.
+    return _sutra_next_step(desk_intents.should_i_buy(
+        ticker, quantity, dollars, wait_seconds=0, confirm_tool=confirm_tool or "place_desk_order"),
+        confirm_tool)
+
+
+def _intent_sell(ticker: str, quantity: float | None, confirm_tool: str | None) -> dict[str, Any]:
+    import desk_intents
+
+    return _sutra_next_step(desk_intents.prepare_sell(
+        ticker, quantity, wait_seconds=0, confirm_tool=confirm_tool or "place_desk_order"),
+        confirm_tool)
+
+
+def _intent_status(ticker: str) -> dict[str, Any]:
+    import desk_intents
+
+    return desk_intents.how_is_stock_doing(ticker)
+
+
 class _Desk:
     """Looks up each mcp_server function when it is called, not when the app is built."""
 
@@ -226,7 +258,28 @@ def _tools(runs: Runs, trading: bool = False) -> tuple[Tool, ...]:
              (Arg("review_id", required=True), Arg("acknowledge_doubts", "boolean"),
               Arg("proceed_without_analysis", "boolean"))),
     ) if trading else ()
-    return order_tools + (
+    confirm_tool = "place_desk_order" if trading else None
+    intent_tools = (
+        Tool("should_i_buy",
+             "Answer 'should I buy X?' or 'buy N shares of X': quotes X, sizes the order (quantity or "
+             "dollars; default the largest the limits and buying power allow, max 1 share), starts a "
+             "fresh analysis and returns a review_id. Poll get_trade_analysis_details for the verdict. "
+             "Never places an order.",
+             "confirm-first", "POST",
+             lambda ticker, quantity=None, dollars=None: _intent_buy(ticker, quantity, dollars, confirm_tool),
+             (ticker, Arg("quantity", "number"), Arg("dollars", "number"))),
+        Tool("prepare_sell",
+             "Answer 'sell N of X': checks the shares held (default: all sellable), quotes X and starts "
+             "an analysis of the sale; returns a review_id. Never places an order. No shorting.",
+             "confirm-first", "POST",
+             lambda ticker, quantity=None: _intent_sell(ticker, quantity, confirm_tool),
+             (ticker, Arg("quantity", "number"))),
+        Tool("how_is_stock_doing",
+             "Answer 'how is X doing?': price and day change, your position and its gain or loss, and "
+             "the desk's latest analysis of X. Read-only; any ticker.",
+             "read-only", "GET", _intent_status, (ticker,)),
+    )
+    return order_tools + intent_tools + (
         Tool("get_engine_signal", "Read the latest engine decision report. Does not refresh analysis or place orders.", "read-only", "GET", m.get_engine_signal),
         Tool("get_recent_debates", "Read recent committee debates, including Bull/Bear cases and the PM outcome.", "read-only", "GET", m.get_recent_debates, (limit,)),
         Tool("get_journal_summary", "Read the desk journal's performance summary. No writes or broker calls.", "read-only", "GET", m.get_journal_summary),

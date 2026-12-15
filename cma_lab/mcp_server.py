@@ -726,5 +726,29 @@ def run_paper_sweep(confirm: bool, limit: int = 10) -> dict[str, Any]:
     }
 
 
+# ------------------------------------------------------- plain-language desk tools
+
+
+@mcp.tool(description="Answer 'should I buy X?' or 'buy N shares of X': quotes X, sizes the order (quantity or dollars; default the largest order the limits and buying power allow, max 1 share), runs a fresh engine analysis plus a three-year backtest, and gives a yes/not-convinced verdict with reasons. Never places an order: if the user then says yes, call execute_confirmed_trade with the returned review_id.")
+def should_i_buy(ticker: str, quantity: float | None = None, dollars: float | None = None) -> dict[str, Any]:
+    import desk_intents
+
+    return desk_intents.should_i_buy(ticker, quantity, dollars, confirm_tool="execute_confirmed_trade")
+
+
+@mcp.tool(description="Answer 'sell N of X': checks the shares you hold (default: all sellable shares), quotes X, analyses the sale and shows the gain or loss. Never places an order: if the user then says yes, call execute_confirmed_trade with the returned review_id. No shorting.")
+def prepare_sell(ticker: str, quantity: float | None = None) -> dict[str, Any]:
+    import desk_intents
+
+    return desk_intents.prepare_sell(ticker, quantity, confirm_tool="execute_confirmed_trade")
+
+
+@mcp.tool(description="Answer 'how is X doing?': price and day change, your position with its gain or loss, the desk's latest analysis of X and any open desk trades. Read-only; works for any ticker.")
+def how_is_stock_doing(ticker: str) -> dict[str, Any]:
+    import desk_intents
+
+    return desk_intents.how_is_stock_doing(ticker)
+
+
 if __name__ == "__main__":
     mcp.run(transport="stdio")

@@ -30,6 +30,9 @@ class McpServerTests(unittest.TestCase):
             "reject_trade_proposal",
             "preview_sweep",
             "run_paper_sweep",
+            "should_i_buy",
+            "prepare_sell",
+            "how_is_stock_doing",
         })
         self.assertNotIn("place_equity_order", names)
         self.assertNotIn("run_live_sweep", names)

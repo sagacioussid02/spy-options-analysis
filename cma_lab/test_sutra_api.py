@@ -24,13 +24,14 @@ LOCAL = f"http://127.0.0.1:{PORT}"
 AUTH = {sutra_api.TOKEN_HEADER: TOKEN}
 
 READ_TOOLS = {
+    "how_is_stock_doing",
     "get_engine_signal", "get_recent_debates", "get_journal_summary", "get_recent_trades",
     "get_open_positions", "get_unreconciled_orders", "get_broker_account",
     "get_broker_positions", "get_broker_orders", "get_ticker_trade_status",
     "get_risk_settings", "get_lessons", "get_trade_analysis_details",
     "get_trading_analyst_status", "preview_sweep", "get_engine_run",
 }
-CONFIRM_FIRST = {"run_engine", "analyze_trade_request"}
+CONFIRM_FIRST = {"run_engine", "analyze_trade_request", "should_i_buy", "prepare_sell"}
 
 
 class _Env:
