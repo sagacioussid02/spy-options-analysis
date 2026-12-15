@@ -29,8 +29,7 @@ def main():
     """Execute the complete decision engine workflow."""
     
     print("=" * 70)
-    print("SPY OPTIONS DECISION ENGINE")
-    print("Local Analysis | January 6, 2026")
+    print(f"DECISION ENGINE | {config.TICKER} | shares only")
     print("=" * 70)
     print()
     

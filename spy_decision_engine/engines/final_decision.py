@@ -458,19 +458,28 @@ class FinalDecisionEngine:
         summary.append("-" * 70)
         
         components = output.get("component_scores", {})
-        summary.append(f"  Momentum: {components.get('momentum', 'N/A')}/100 - {'Strong' if components.get('momentum', 0) > 0.6 else ('Weak' if components.get('momentum', 0) < 0.4 else 'Neutral')}")
-        summary.append(f"  Sentiment: {components.get('sentiment_overall', 'N/A')} - {'Positive' if components.get('sentiment_overall', 0) > 0.6 else ('Negative' if components.get('sentiment_overall', 0) < 0.4 else 'Neutral')}")
-        summary.append(f"  Market Alignment: {components.get('alignment', 'N/A')}/100 - {'Well aligned' if components.get('alignment', 0) > 0.7 else ('Mixed' if components.get('alignment', 0) > 0.5 else 'Diverging')}")
+
+        def _band(value, high, low, labels):
+            if not isinstance(value, (int, float)):
+                return "N/A"
+            return labels[0] if value > high else (labels[2] if value < low else labels[1])
+
+        momentum = components.get("momentum")
+        sentiment = components.get("sentiment_overall")
+        alignment = components.get("alignment")
+        summary.append(f"  Momentum: {momentum if momentum is not None else 'N/A'} (0-1) - {_band(momentum, 0.6, 0.4, ('Strong', 'Neutral', 'Weak'))}")
+        summary.append(f"  Sentiment: {sentiment if sentiment is not None else 'N/A'} (0-1) - {_band(sentiment, 0.6, 0.4, ('Positive', 'Neutral', 'Negative'))}")
+        summary.append(f"  Market Alignment: {alignment if alignment is not None else 'N/A'} (0-1) - {_band(alignment, 0.7, 0.5, ('Well aligned', 'Mixed', 'Diverging'))}")
         summary.append(f"  Volatility Impact: -{components.get('volatility_penalty', 0)} penalty")
         if components.get('event_driven'):
-            summary.append(f"  Events: {components.get('event_driven', 'N/A')}/100")
+            summary.append(f"  Events: {components.get('event_driven', 'N/A')} (0-1)")
         summary.append("")
         
         # Market Conditions
         summary.append("📈 CURRENT MARKET CONDITIONS")
         summary.append("-" * 70)
         conditions = output.get("market_conditions", {})
-        summary.append(f"  SPY Price: ${conditions.get('spy_price', 'N/A')}")
+        summary.append(f"  {output.get('ticker', 'SPY')} Price: ${conditions.get('spy_price', 'N/A')}")
         summary.append(f"  Trend: {conditions.get('trend', 'N/A')}")
         summary.append(f"  RSI: {conditions.get('rsi', 'N/A')} (below 30=oversold, above 70=overbought)")
         summary.append(f"  VIX: {conditions.get('vix', 'N/A')} (higher=more fear)")
@@ -503,22 +512,13 @@ class FinalDecisionEngine:
             summary.append("  3. Set stop loss at the 'Stop Loss' level")
             summary.append("  4. Take profits at 'Take Profit Target'")
         elif decision == "HOLD":
-            summary.append("  1. Monitor SPY price - wait for clearer signal")
+            summary.append("  1. Monitor the price - wait for clearer signal")
             summary.append("  2. Watch sentiment and momentum for changes")
             summary.append("  3. Don't force a trade - better opportunities tomorrow")
         elif decision in ["SELL", "SELL SMALL"]:
             summary.append("  1. Avoid buying - market looks weak")
             summary.append("  2. If holding positions, consider taking profits")
             summary.append("  3. Wait for momentum to turn positive")
-        summary.append("")
-        
-        # Key Catalysts
-        summary.append("📅 UPCOMING CATALYSTS TO WATCH")
-        summary.append("-" * 70)
-        summary.append("  • NVIDIA earnings: Jan 29, 2026")
-        summary.append("  • Fed decision: Jan 28, 2026")
-        summary.append("  • Other tech earnings throughout January")
-        summary.append("  • Monitor news_sentiment.json for live updates")
         summary.append("")
         
         # Confidence Breakdown
@@ -537,8 +537,25 @@ class FinalDecisionEngine:
         summary.append("  2. Check WHY (look at the reasons)")
         summary.append("  3. Use the Entry & Exit prices for your trade")
         summary.append("  4. Follow the ACTION ITEMS for today")
-        summary.append("  5. If you take a trade, record it with: trade_cmd.py add ...")
         summary.append("")
+
+        # Files Reference
+        summary.append("📁 DETAILED FILES FOR MORE INFO")
+        summary.append("-" * 70)
+        summary.append("  • final_decision.json - Full technical analysis (JSON format)")
+        summary.append("  • sentiment.json - News sentiment breakdown by stock")
+        summary.append("  • event_driven.json - Market-moving events detected")
+        summary.append("  • momentum.json - momentum analysis")
+        summary.append("")
+        
+        summary.append("=" * 70)
+        summary.append(f"Generated: {output.get('timestamp', 'N/A')}")
+        summary.append("=" * 70)
+        
+        with open(summary_path, "w") as f:
+            f.write("\n".join(summary))
+        
+        print(f"✓ Human-readable summary written to {summary_path}")
     
     def _get_holdings_analysis_score(self) -> float:
         """
@@ -573,21 +590,3 @@ class FinalDecisionEngine:
         except Exception as e:
             print(f"Warning: Could not load holdings analysis: {e}")
             return 0.5
-        
-        # Files Reference
-        summary.append("📁 DETAILED FILES FOR MORE INFO")
-        summary.append("-" * 70)
-        summary.append("  • final_decision.json - Full technical analysis (JSON format)")
-        summary.append("  • sentiment.json - News sentiment breakdown by stock")
-        summary.append("  • event_driven.json - Market-moving events detected")
-        summary.append("  • momentum.json - SPY momentum analysis")
-        summary.append("")
-        
-        summary.append("=" * 70)
-        summary.append(f"Generated: {output.get('timestamp', 'N/A')}")
-        summary.append("=" * 70)
-        
-        with open(summary_path, "w") as f:
-            f.write("\n".join(summary))
-        
-        print(f"✓ Human-readable summary written to {summary_path}")
