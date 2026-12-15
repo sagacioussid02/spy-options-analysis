@@ -37,6 +37,7 @@ import contextlib
 import json
 import os
 import shutil
+import math
 import time
 from pathlib import Path
 from typing import Any, Optional
@@ -53,6 +54,20 @@ _DIR_COLLECTIONS = {
     "theses": ("theses", ".md"),
     "theses_archive": ("theses/archive", ".md"),
 }
+
+
+def _json_safe(obj: Any) -> Any:
+    """Replace NaN/Infinity with None. Python's json writes them as bare
+    tokens that are not valid JSON, and Postgres jsonb rejects the whole
+    document (e.g. a backtest's profit_factor of Infinity when a strategy
+    had no losing trades)."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_json_safe(v) for v in obj]
+    return obj
 
 
 def _env(key: str) -> Optional[str]:
@@ -115,7 +130,7 @@ class JsonFileStore:
             keep = set()
             for doc, content in (obj or {}).items():
                 keep.add(f"{doc}{ext}")
-                text = json.dumps(content, indent=2) if ext == ".json" else str(content)
+                text = json.dumps(_json_safe(content), indent=2) if ext == ".json" else str(content)
                 (d / f"{doc}{ext}").write_text(text)
             for f in d.glob(f"*{ext}"):
                 if f.name not in keep:
@@ -126,7 +141,7 @@ class JsonFileStore:
         if name in _TEXT_FILES:
             p.write_text(str(obj))
         else:
-            p.write_text(json.dumps(obj, indent=2))
+            p.write_text(json.dumps(_json_safe(obj), indent=2))
 
     @contextlib.contextmanager
     def lock(self, name: str):
@@ -187,7 +202,7 @@ class PostgresStore:
             conn.execute(
                 "INSERT INTO collections (name, data, updated_at) VALUES (%s, %s::jsonb, now())"
                 " ON CONFLICT (name) DO UPDATE SET data = EXCLUDED.data, updated_at = now()",
-                (name, json.dumps(obj)),
+                (name, json.dumps(_json_safe(obj))),
             )
             conn.commit()
 
@@ -255,7 +270,7 @@ class HttpProxyStore:
         return data if data is not None else default
 
     def save(self, name: str, obj: Any) -> None:
-        r = self._request(self._requests.put, name, json={"data": obj})
+        r = self._request(self._requests.put, name, json={"data": _json_safe(obj)})
         if r.status_code != 200:
             raise RuntimeError(f"store_proxy PUT {name} failed: {r.status_code} {r.text}")
 

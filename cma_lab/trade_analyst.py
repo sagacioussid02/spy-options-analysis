@@ -26,6 +26,9 @@ MAX_WAIT_SECONDS = 120
 BACKTEST_YEARS = 3
 REVIEW_CACHE_TTL_SECONDS = 900
 REVIEWS_COLLECTION = "trade_reviews"
+# A review still "running" after the longest possible run (engine + backtest
+# timeouts plus slack) was orphaned: its process exited or its save failed.
+STALE_RUNNING_SECONDS = ENGINE_TIMEOUT_SECONDS + BACKTEST_TIMEOUT_SECONDS + 120
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="spy-analyst")
 _futures: dict[str, Future] = {}
 _future_lock = threading.Lock()
@@ -176,6 +179,18 @@ def _make_judgment(request: dict, engine: dict, backtest: dict) -> dict[str, Any
 
 
 def _perform_review(review_id: str) -> dict[str, Any]:
+    try:
+        return _perform_review_inner(review_id)
+    except Exception as exc:  # noqa: BLE001
+        # Never leave a review stuck at "running": it would block every
+        # later analysis.
+        review = _get_review(review_id) or {"review_id": review_id}
+        review.update(status="analysis_error", error=f"analysis failed: {exc}", updated_at=_now())
+        _save_review(review)
+        return review
+
+
+def _perform_review_inner(review_id: str) -> dict[str, Any]:
     reviews = _all_reviews()
     review = reviews.get(review_id)
     if not review:
@@ -205,6 +220,16 @@ def _perform_review(review_id: str) -> dict[str, Any]:
     )
     _save_review(review)
     return review
+
+
+def _is_orphaned(review: dict[str, Any], now: datetime) -> bool:
+    if review.get("review_id") in _futures and not _futures[review["review_id"]].done():
+        return False
+    try:
+        started = datetime.fromisoformat(review["created_at"])
+    except (KeyError, ValueError):
+        return True
+    return (now - started).total_seconds() > STALE_RUNNING_SECONDS
 
 
 def start_trade_review(
@@ -261,6 +286,11 @@ def start_trade_review(
         now = datetime.now(timezone.utc)
         for existing in sorted(cached_reviews.values(),
                                key=lambda item: item.get("created_at", ""), reverse=True):
+            if existing.get("status") == "running" and _is_orphaned(existing, now):
+                existing.update(status="analysis_error", updated_at=_now(),
+                                error="analysis never finished (process exited or save failed)")
+                _save_review(existing)
+                continue
             if existing.get("status") == "running":
                 return {"error": "Another analysis is already running.", "review_id": existing["review_id"],
                         "message": "Wait for or retrieve that analysis before starting another."}
@@ -317,6 +347,12 @@ def wait_for_trade_review(review_id: str, wait_seconds: int = 120) -> dict[str, 
         return {"error": "wait_seconds must be a number from 0 to 120."}
     review = get_trade_review(review_id)
     future = _futures.get(review_id)
+    if (review.get("status") == "running" and future is None
+            and _is_orphaned(review, datetime.now(timezone.utc))):
+        review.update(status="analysis_error", updated_at=_now(),
+                      error="analysis never finished (process exited or save failed)")
+        _save_review(review)
+        return review
     if review.get("status") != "running" or future is None:
         return review
     try:
