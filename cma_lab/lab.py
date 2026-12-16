@@ -145,9 +145,10 @@ def _update_env_value(key: str, value: str) -> None:
 # two processes refresh from the same token, the loser's request is rejected
 # and the whole lineage can be revoked, which 401s every process until a human
 # re-auths. So exactly ONE host refreshes: the one with
-# ROBINHOOD_REFRESH_OWNER=1 (the Mac). Every other process (cloud routines,
-# hosts without the flag) only re-reads the shared token. On the owner, a file
-# lock serializes the Sutra adapter, web app, basket and committees.
+# ROBINHOOD_REFRESH_OWNER=1. Since 2026-12-15 that is the cloud desk-briefing
+# task; do not set the flag on the Mac, or there are two writers. Every other
+# process (including everything on the Mac) only re-reads the shared token.
+# On the owner host, a file lock serializes processes on that host.
 _REFRESH_LOCK = Path(__file__).parent / ".robinhood_refresh.lock"
 _reauth_alert_sent = False
 
@@ -541,6 +542,23 @@ def _is_auth_error(exc) -> bool:
     return False
 
 
+def _run_mcp_call(name: str, arguments: dict) -> str:
+    """Run _mcp_call to completion, whether or not this thread already has a
+    running event loop. FastMCP calls sync tools on its loop thread, where
+    asyncio.run() raises, so there the call gets a thread of its own."""
+    import asyncio
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(_mcp_call(name, arguments))
+    import contextvars
+    from concurrent.futures import ThreadPoolExecutor
+    ctx = contextvars.copy_context()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(
+            ctx.run, lambda: asyncio.run(_mcp_call(name, arguments))).result()
+
+
 def mcp_call_tool(name: str, arguments: dict) -> str:
     """Synchronous Robinhood MCP tool call. Returns the tool's text output.
 
@@ -548,16 +566,15 @@ def mcp_call_tool(name: str, arguments: dict) -> str:
     process refreshed it, so retry with it. Otherwise ask the owner-only
     refresh for a new one. If neither works, alert once and raise
     RobinhoodReauthRequired instead of looping on 401s."""
-    import asyncio
     used = lab_env("ROBINHOOD_ACCESS_TOKEN")
     try:
-        return asyncio.run(_mcp_call(name, arguments))
+        return _run_mcp_call(name, arguments)
     except BaseException as e:  # noqa: BLE001  (ExceptionGroup is BaseException)
         if not _is_auth_error(e):
             raise
         current = lab_env("ROBINHOOD_ACCESS_TOKEN")
         if (current and current != used) or refresh_robinhood_token(stale_token=used):
-            return asyncio.run(_mcp_call(name, arguments))
+            return _run_mcp_call(name, arguments)
         _alert_reauth_needed()
         raise RobinhoodReauthRequired(
             f"Robinhood rejected the token for {name} and this process cannot "

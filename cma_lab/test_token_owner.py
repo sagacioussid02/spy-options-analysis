@@ -1,6 +1,7 @@
 """Single-writer Robinhood token refresh: only the owner host refreshes, a
 401 after someone else's refresh reuses their token, and a dead token raises
 RobinhoodReauthRequired with one alert instead of looping."""
+import asyncio
 import tempfile
 import unittest
 from pathlib import Path
@@ -99,6 +100,25 @@ class McpCallTests(TokenOwnerTestCase):
                 with self.assertRaises(lab.RobinhoodReauthRequired):
                     lab.mcp_call_tool("get_portfolio", {})
         alert.assert_called_once()
+
+    def test_works_inside_a_running_event_loop(self):
+        # FastMCP invokes sync tool functions on its event-loop thread.
+        self.fake_call(["ok"])
+
+        async def tool():
+            return lab.mcp_call_tool("get_portfolio", {})
+
+        self.assertEqual(asyncio.run(tool()), "ok")
+
+    def test_refreshes_and_retries_inside_a_running_event_loop(self):
+        self.owner()
+        self.fake_call([RuntimeError("401 Unauthorized"), "ok"])
+
+        async def tool():
+            return lab.mcp_call_tool("get_portfolio", {})
+
+        with patch.object(lab, "refresh_robinhood_token", return_value="tok-B"):
+            self.assertEqual(asyncio.run(tool()), "ok")
 
     def test_non_auth_errors_pass_through_untouched(self):
         self.fake_call([ValueError("boom")])
