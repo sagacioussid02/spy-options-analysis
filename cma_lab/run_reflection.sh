@@ -20,6 +20,10 @@ fi
   # The cloud sandbox cannot write vault credentials, so the Mac pushes the
   # token the cloud run refreshed this morning. Never blocks reflection.
   "$PYTHON" cma_lab/sync_vault.py || echo "[vault] sync failed; see above"
-  "$PYTHON" cma_lab/reflect.py --if-needed
+  # Let the reflection agent open guarded self-improvement PRs (never merges;
+  # see scripts/agent_guard.py). gh must use its keyring login, so drop any
+  # stale token from the environment.
+  unset GITHUB_TOKEN GH_TOKEN
+  SPY_SELF_IMPROVE=1 "$PYTHON" cma_lab/reflect.py --if-needed
   echo
 } >> "$LOG" 2>&1
