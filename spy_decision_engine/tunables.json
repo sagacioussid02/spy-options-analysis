@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "params": {
+    "rsi_bullish_min": {
+      "value": 50, "min": 40, "max": 60, "max_step": 3, "type": "int", "last_changed": null,
+      "description": "Momentum gate: RSI(14) must be at least this for a trade to be allowed."
+    },
+    "rsi_bullish_max": {
+      "value": 80, "min": 70, "max": 90, "max_step": 3, "type": "int", "last_changed": null,
+      "description": "Momentum gate: RSI(14) must be at most this (avoid buying exhaustion)."
+    },
+    "ema_fast_period": {
+      "value": 9, "min": 5, "max": 13, "max_step": 2, "type": "int", "last_changed": null,
+      "description": "Momentum gate: fast EMA period; the fast EMA must be above the slow EMA."
+    },
+    "ema_slow_period": {
+      "value": 21, "min": 15, "max": 30, "max_step": 3, "type": "int", "last_changed": null,
+      "description": "Momentum gate: slow EMA period."
+    }
+  }
+}

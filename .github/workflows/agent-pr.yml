@@ -1,0 +1,97 @@
+name: Agent PR gate
+
+# Pull requests from the desk's own agents (branches named agent/...).
+#
+# What this workflow does:
+#   1. `guard`  - checks that the PR only touches what agents may change on their
+#                 own (a tunables.json value, or a shadow strategy file) and that
+#                 every rule in scripts/agent_guard.py holds. It runs under
+#                 pull_request_target, so the guard code and this file come from
+#                 the BASE branch and the PR cannot rewrite its own judge. It only
+#                 reads the PR's files through git; it never checks out or runs
+#                 PR code.
+#   2. `merge`  - waits for the normal CI `test` job (which runs PR code with a
+#                 read-only token and no secrets) to pass on the exact same commit,
+#                 then squash-merges. It only runs when the repository variable
+#                 AGENT_AUTOMERGE is 'true'. Unset by default: until a human turns
+#                 it on, agent PRs are checked and labelled but merged by hand.
+#
+# Anything the guard rejects gets a comment and stays open for a human.
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: agent-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    if: >-
+      startsWith(github.event.pull_request.head.ref, 'agent/') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    outputs:
+      ok: ${{ steps.guard.outputs.ok }}
+      sha: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4          # base branch (pull_request_target default)
+        with:
+          fetch-depth: 0
+      - name: Fetch the PR commit (objects only, no checkout)
+        run: git fetch --no-tags origin "+refs/pull/${{ github.event.pull_request.number }}/head:refs/pr/head"
+      - name: Verify we are judging the commit the event describes
+        run: test "$(git rev-parse refs/pr/head)" = "${{ github.event.pull_request.head.sha }}"
+      - id: guard
+        run: |
+          set +e
+          python3 scripts/agent_guard.py \
+            --base "${{ github.event.pull_request.base.sha }}" \
+            --head "${{ github.event.pull_request.head.sha }}" \
+            --branch "${{ github.event.pull_request.head.ref }}" | tee guard.txt
+          code=${PIPESTATUS[0]}
+          echo "ok=$([ "$code" = 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Explain a rejection
+        if: steps.guard.outputs.ok != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "Agent guard: this change needs a human review and will not auto-merge."; echo; echo '```'; cat guard.txt; echo '```'; } > comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md
+
+  merge:
+    needs: guard
+    if: needs.guard.outputs.ok == 'true' && vars.AGENT_AUTOMERGE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ needs.guard.outputs.sha }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Wait for the CI test job on this exact commit
+        run: |
+          for i in $(seq 1 100); do
+            state=$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs?check_name=test" \
+              --jq '[.check_runs[] | select(.app.slug=="github-actions")] | sort_by(.started_at) | last | (.status + ":" + (.conclusion // ""))' || true)
+            echo "attempt $i: ${state:-no check yet}"
+            case "$state" in
+              completed:success) exit 0 ;;
+              completed:*) echo "CI did not pass; leaving the PR for a human."; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "CI did not finish in time."; exit 1
+      - name: Merge (only if the PR head is still the commit that was judged and tested)
+        run: gh pr merge "$PR" --repo "${{ github.repository }}" --squash --delete-branch --match-head-commit "$SHA"

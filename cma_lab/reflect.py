@@ -42,7 +42,7 @@ from store import store
 MODEL = "claude-sonnet-4-6"
 AGENT_ID_KEY = "reflect_agent_id"
 AGENT_SPEC_KEY = "reflect_agent_spec"
-SPEC_VERSION = 4  # +bounded batch grading and reflection feedback loop
+SPEC_VERSION = 5  # +guarded self-improvement tools (param tuning, shadow strategies)
 
 MIN_SAMPLE = 8           # don't adjust risk on fewer closed trades than this
 APPETITE_ORDER = ["conservative", "moderate", "aggressive"]
@@ -145,6 +145,29 @@ CUSTOM_TOOLS = [
                     "taken, how many would have profited. Use this to comment on "
                     "whether the desk is too timid.",
      "input_schema": {"type": "object", "properties": {}, "additionalProperties": False}},
+    {"type": "custom", "name": "propose_param_change",
+     "description": "Propose a new value for ONE tunable momentum-gate parameter "
+                    "(rsi_bullish_min, rsi_bullish_max, ema_fast_period, ema_slow_period). "
+                    "It is checked against fixed bounds, a per-change step limit and a "
+                    "7-day cooldown, then backtested on held-out basket history; only a "
+                    "candidate that is not worse becomes a pull request. Use only when "
+                    "graded outcomes point at a specific threshold. Cannot touch risk limits.",
+     "input_schema": {"type": "object",
+                      "properties": {"name": {"type": "string"}, "value": {"type": "number"},
+                                     "rationale": {"type": "string"}},
+                      "required": ["name", "value", "rationale"], "additionalProperties": False}},
+    {"type": "custom", "name": "submit_strategy",
+     "description": "Submit a NEW shadow-only strategy: Python source defining NAME (= the "
+                    "file name, lowercase_with_underscores) and strategy(ctx) -> Signal | None, "
+                    "a pure function of ctx.bars (Bar: date/open/high/low/close/volume). Allowed "
+                    "imports: math, statistics, and from strategies import Bar, Signal, "
+                    "StrategyContext; from utils.indicators import calculate_ema, calculate_rsi. "
+                    "No I/O, classes, while loops or dynamic code. It runs in simulation only "
+                    "and informs the committee after it proves itself on graded shadow trades.",
+     "input_schema": {"type": "object",
+                      "properties": {"name": {"type": "string"}, "source": {"type": "string"},
+                                     "rationale": {"type": "string"}},
+                      "required": ["name", "source", "rationale"], "additionalProperties": False}},
     {"type": "custom", "name": "update_beliefs",
      "description": "Append a dated note to a persona's beliefs file (bull, bear, "
                     "or pm) — based on GRADED evidence (debate grades, thesis "
@@ -206,7 +229,7 @@ SYSTEM = (
     "Research these with web_search, then resolve only evidence-backed outcomes "
     "in one resolve_predictions_batch call; skip anything uncertain.\n\n"
     "Risk suggestions are optional, sample-gated, small, and require human "
-    "approval. Never place trades. Update persona beliefs only when several "
+    "approval. Never place trades. Two further, optional tools let you improve the desk itself: propose_param_change (one bounded threshold of the momentum gate, backed by graded evidence) and submit_strategy (a new shadow-only signal idea). Both are validated and backtested automatically and become reviewable pull requests; use them rarely and only with a specific, evidence-based reason. Update persona beliefs only when several "
     "graded outcomes support the same conclusion, not from one anecdote."
 )
 
@@ -422,6 +445,23 @@ def h_grade_debates_batch(inp: dict) -> str:
 def h_shadow_stats(_i) -> str:
     from shadow import ShadowStore
     return json.dumps(ShadowStore().summarize())
+
+
+def h_propose_param_change(inp: dict) -> str:
+    import self_improve  # noqa: PLC0415
+    closed = J.summarize().get("closed_trades", 0)
+    if closed < MIN_SAMPLE:
+        return f"Not recorded: only {closed} closed trades (need >= {MIN_SAMPLE}) before tuning anything."
+    res = self_improve.propose_param(str(inp.get("name", "")).strip(), inp.get("value"),
+                                     str(inp.get("rationale", "")).strip())
+    return json.dumps(res, default=str)[:2000]
+
+
+def h_submit_strategy(inp: dict) -> str:
+    import self_improve  # noqa: PLC0415
+    res = self_improve.submit_strategy(str(inp.get("name", "")).strip(), str(inp.get("source", "")),
+                                       str(inp.get("rationale", "")).strip())
+    return json.dumps(res, default=str)[:2000]
 
 
 def h_update_beliefs(inp: dict) -> str:
@@ -660,6 +700,8 @@ HANDLERS = {
     "grade_debates_batch": h_grade_debates_batch,
     "get_shadow_stats": h_shadow_stats,
     "update_beliefs": h_update_beliefs,
+    "propose_param_change": h_propose_param_change,
+    "submit_strategy": h_submit_strategy,
 }
 
 

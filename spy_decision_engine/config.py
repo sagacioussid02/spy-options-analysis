@@ -22,14 +22,19 @@ INDEX_TICKERS = {"SPY"}
 # Top SPY contributors to track
 TOP_STOCKS = ["NVDA", "AAPL", "MSFT", "AMZN", "META", "GOOGL", "TSLA", "BRK-B"]
 
-# Technical indicators settings
-EMA_9_PERIOD = 9
-EMA_21_PERIOD = 21
+# Technical indicators settings. The momentum-gate values come from tunables.json
+# (bounded, changeable only through the guarded self-improvement pull requests);
+# the names EMA_9_PERIOD / EMA_21_PERIOD are kept for the engines that import them.
+import tunables as _tunables
+
+_T = _tunables.load()
+EMA_9_PERIOD = _T["ema_fast_period"]
+EMA_21_PERIOD = _T["ema_slow_period"]
 RSI_PERIOD = 14
 
 # Momentum thresholds
-RSI_BULLISH_MIN = 50
-RSI_BULLISH_MAX = 80
+RSI_BULLISH_MIN = _T["rsi_bullish_min"]
+RSI_BULLISH_MAX = _T["rsi_bullish_max"]
 
 # Volatility thresholds
 VIX_HIGH_THRESHOLD = 20.0
