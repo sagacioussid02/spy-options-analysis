@@ -15,7 +15,6 @@ import uuid
 import events
 import integrity
 import order_state
-import sleeve
 from journal import JournalValidationError, TradeJournal
 from lab import TICKER, account_standing, lab_env, mcp_call_tool
 from risk_gate import APPETITE_PRESETS, evaluate, load_risk_config
@@ -453,13 +452,19 @@ def _journal_live_buy(entry: dict, raw: str) -> str:
     return f"order {order['state']} at the broker — journaled as {kind}; sweep will reconcile the fill."
 
 
-def execute_autonomous(entry: dict, *, allow_resize: bool = True) -> str:
+def execute_autonomous(entry: dict, *, allow_resize: bool = True,
+                       notional_cap: Optional[float] = None) -> str:
     """Committee proposals under AUTONOMOUS_MAX_NOTIONAL execute for real with
     NO human confirmation — this is the one path in the whole codebase that
     places a live order without a typed "LIVE". Called only from
     committee.py's make_h_pm_propose, and only after it has independently
     confirmed the same notional cap (belt-and-suspenders: this function
     re-checks so it is never the only place enforcing it).
+
+    notional_cap: set only by pyramid.py for a rule-sized add. It replaces the
+    autonomous per-order cap for that one order and the 1-share ramp cap (the
+    add is dollar-sized, so shares are not the right unit); risk_gate and the
+    buying-power check still apply in full.
 
     Every other guardrail is identical to execute_approved: risk_gate +
     buying-power check via _gate_and_afford, the same LIVE_MAX_SHARES ramp
@@ -477,6 +482,8 @@ def execute_autonomous(entry: dict, *, allow_resize: bool = True) -> str:
         hyp = Playbook().get(entry["hypothesis_id"])
         if hyp and hyp.get("status") == "trial":
             max_notional = target_notional = TRIAL_MAX_NOTIONAL
+    if notional_cap is not None:
+        max_notional = target_notional = float(notional_cap)
 
     est_price = entry.get("limit_price") or _live_price(entry["symbol"]) or entry.get("snapshot_price") or 0
     notional = float(est_price) * float(entry["quantity"])
@@ -501,7 +508,7 @@ def execute_autonomous(entry: dict, *, allow_resize: bool = True) -> str:
     if notional > max_notional:
         return (f"${notional:.2f} exceeds the ${max_notional:.0f} autonomous cap — "
                 f"leaving queued for human /approve via advisor.py.")
-    if float(entry["quantity"]) > LIVE_MAX_SHARES:
+    if notional_cap is None and float(entry["quantity"]) > LIVE_MAX_SHARES:
         return (f"Live ramp cap: live orders are limited to {LIVE_MAX_SHARES} share(s) — "
                 f"leaving queued for human /approve via advisor.py.")
     if float(entry["quantity"]) != int(float(entry["quantity"])) and entry["entry_style"] == "limit":
@@ -510,25 +517,9 @@ def execute_autonomous(entry: dict, *, allow_resize: bool = True) -> str:
         entry["entry_style"] = "market"
         print("  [autonomous] fractional quantity: limit -> market (broker allows fractional market only)")
 
-    # Portfolio-wide exposure cap — a per-order cap alone doesn't stop a
-    # basket of tickers from stacking past the sleeve in aggregate. Valued
-    # at each open live position's own fill price x filled qty (no extra
-    # live-quote calls — this is a cap check, not a mark-to-market).
-    # Orders still in flight at the broker count too (at their entry price),
-    # otherwise a queued order is invisible to the cap until it fills.
-    in_flight = {e["id"]: e for e in J.open_positions() + J.orders_needing_reconciliation()
-                 if e.get("mode") == "live"}
-    open_notional = sum(
-        (e.get("fill_price") or e.get("limit_price") or e.get("snapshot_price") or 0)
-        * (e.get("filled_qty") or e.get("quantity") or 0)
-        for e in in_flight.values())
-    sleeve_cap = sleeve.sleeve_value()
-    if open_notional + notional > sleeve_cap:
-        events.log_event("cap_blocked", symbol=entry["symbol"], notional=round(notional, 2),
-                         open_notional=round(open_notional, 2), sleeve_value=round(sleeve_cap, 2))
-        return (f"Would exceed sleeve exposure cap (open ${open_notional:.2f} + this "
-                f"${notional:.2f} > sleeve ${sleeve_cap:.2f}) — leaving queued for "
-                f"human /approve via advisor.py.")
+    # Aggregate exposure is bounded by real buying power, which _gate_and_afford
+    # checks below and fails closed on. The fixed sleeve cap ($50 base + top-ups)
+    # that used to sit here was retired on 2026-12-22 at the owner's request.
 
     reason, _px = _gate_and_afford(entry)
     if reason:

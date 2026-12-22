@@ -1192,8 +1192,113 @@ def run_once() -> dict:
     return debate
 
 
+# ------------------------------- add reviews --------------------------------
+def _add_review_context(parent: dict, level: int, notional: float, quote: float) -> str:
+    gained = (quote / float(parent["fill_price"]) - 1.0) * 100.0
+    plan = parent.get("exit_plan") or {}
+    return (
+        f"ADD REVIEW (not a new trade) for {parent['symbol']}.\n"
+        f"The desk owner's standing rule: when a position is more than one step in profit, "
+        f"add ${notional:.0f} for each step (2% for most names, 6% for 3x ETFs). "
+        f"This position has reached rung {level}: first filled at ${float(parent['fill_price']):.2f}, "
+        f"now ${quote:.2f} ({gained:+.1f}%).\n"
+        f"The proposed add is ${notional:.2f} of {parent['symbol']} as a fractional market buy.\n\n"
+        f"Original thesis: {parent.get('thesis', '')}\n"
+        f"Kill criteria: {parent.get('kill_criteria', '')}\n"
+        f"Exit plan: stop {plan.get('stop')}, target {plan.get('target')}, time stop {plan.get('time_stop')}.\n"
+        f"Opened {parent.get('executed_at') or parent.get('created_at')}.\n\n"
+        "The question is only whether to ADD NOW. Weigh whether the original thesis is "
+        "still intact and whether the evidence says the move has room to run or is "
+        "exhausted. The PM may veto; a veto is final for this rung."
+    )
+
+
+def run_add_review(parent_id: str, level: int, notional: float, quote: float) -> dict:
+    """Bull / Bear / PM review of one pyramid add. The PM's existing tools are
+    reused with capture-only handlers: propose_trade = approve the add,
+    pass_with_reason = veto it. Nothing is journaled or traded here; pyramid.py
+    records the decision and places the order, so the only path to a real order
+    stays the same risk-gated one."""
+    parent = J.get(parent_id)
+    if not parent:
+        return {"decision": "error", "reason": f"unknown position {parent_id}"}
+    debate_id = "add_" + uuid.uuid4().hex[:10]
+    env_id = get_or_create_environment()
+    vault_id = get_or_create_vault()
+    ensure_robinhood_credential(vault_id)
+    _warn_if_vault_token_stale()
+    bull_id, bear_id, pm_id = deploy_bull(), deploy_bear(), deploy_pm()
+    context = _add_review_context(parent, level, notional, quote)
+    engine_snapshot = h_engine({})
+    playbook_view = Playbook().context_view()
+    print(f"\n=== add review {debate_id}: {TICKER} rung {level} ===")
+
+    print("\n--- BULL ---")
+    _, bull_cap = _run_session(
+        bull_id, env_id, vault_id, title=f"{debate_id}-bull",
+        kickoff_text=(f"{context}\n\nYour beliefs (weigh, don't just recite):\n{_read_beliefs('bull')}\n\n"
+                      f"Latest engine read (context only; it may be stale or say no trade):\n{engine_snapshot}\n\n"
+                      "Make the case FOR adding now, with a falsifiable claim. Gather what you need "
+                      "with your tools, then call submit_case."),
+        handlers={**READ_HANDLERS, "submit_case": lambda i: "Case recorded.",
+                  "register_hypothesis": make_h_register_hypothesis("bull"),
+                  "log_prediction": make_h_log_prediction("bull", debate_id)},
+        capture={"submit_case"})
+    bull_case = bull_cap.get("submit_case", {})
+
+    print("\n--- BEAR ---")
+    _, bear_cap = _run_session(
+        bear_id, env_id, vault_id, title=f"{debate_id}-bear",
+        kickoff_text=(f"{context}\n\nYour beliefs (weigh, don't just recite):\n{_read_beliefs('bear')}\n\n"
+                      f"The Bull's case:\n{json.dumps(bull_case, indent=2)}\n\n"
+                      "Argue AGAINST adding now (late entry, exhaustion, thesis drift, concentration), "
+                      "then call submit_case with your stance."),
+        handlers={**READ_HANDLERS, "submit_case": lambda i: "Case recorded.",
+                  "register_hypothesis": make_h_register_hypothesis("bear"),
+                  "log_prediction": make_h_log_prediction("bear", debate_id)},
+        capture={"submit_case"})
+    bear_case = bear_cap.get("submit_case", {})
+
+    print("\n--- PM ---")
+    outcome: dict = {}
+
+    def approve(inp: dict) -> str:
+        outcome["decision"] = "approve"
+        outcome["reason"] = (str(inp.get("thesis", "")).strip() or "approved")[:600]
+        return ("Add approved. The desk sizes and places it under its own rule and risk "
+                "checks; you do not need to set quantity or prices.")
+
+    def veto(inp: dict) -> str:
+        outcome["decision"] = "veto"
+        outcome["reason"] = (str(inp.get("reason", "")).strip() or "no reason given")[:600]
+        return "Veto recorded for this rung."
+
+    _, pm_cap = _run_session(
+        pm_id, env_id, vault_id, title=f"{debate_id}-pm",
+        kickoff_text=(f"{context}\n\nYour beliefs (weigh, don't just recite):\n{_read_beliefs('pm')}\n\n"
+                      f"Bull case:\n{json.dumps(bull_case, indent=2)}\n\n"
+                      f"Bear case:\n{json.dumps(bear_case, indent=2)}\n\n"
+                      "Decide now. Call propose_trade to APPROVE the add (fill thesis, kill_criteria "
+                      "and exit_plan as you normally would; quantity is ignored and the desk sizes it), "
+                      "or pass_with_reason to VETO it."),
+        handlers={**READ_HANDLERS, "propose_trade": approve, "pass_with_reason": veto,
+                  "register_hypothesis": make_h_register_hypothesis("pm"),
+                  "log_prediction": make_h_log_prediction("pm", debate_id)},
+        capture=set(), require_one_of={"propose_trade", "pass_with_reason"})
+    if "decision" not in outcome:
+        errs = (pm_cap.get("_diagnostics") or {}).get("errors")
+        outcome = {"decision": "error",
+                   "reason": f"PM made no decision ({errs or 'no decision tool was called'})"}
+    outcome.update(debate_id=debate_id, bull=str(bull_case)[:800], bear=str(bear_case)[:800])
+    return outcome
+
+
 def main() -> None:
     args = sys.argv[1:]
+    if args and args[0] == "--add-review":
+        result = run_add_review(args[1], int(args[2]), float(args[3]), float(args[4]))
+        print("ADD_REVIEW_RESULT " + json.dumps(result))
+        return
     if args and args[0] == "deploy":
         deploy_bull(); deploy_bear(); deploy_pm()
         print("[committee] deploy-only.")
