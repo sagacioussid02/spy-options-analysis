@@ -1035,11 +1035,28 @@ def _run_session_once(agent_id: str, env_id: str, vault_id: str, *, title: str,
 
 
 # ------------------------------ orchestration ---------------------------------
+def _warn_if_vault_token_stale(min_hours: float = 3.0) -> None:
+    """The agents reach Robinhood through the vault's access token, which only
+    the Mac's sync_vault.py renews. Say so loudly if it is about to lapse."""
+    from datetime import datetime, timezone
+    from lab import vault_token_status
+    status = vault_token_status()
+    exp = (status or {}).get("expires_at")
+    if exp is None:
+        return
+    left = (exp - datetime.now(timezone.utc)).total_seconds() / 3600
+    if left < min_hours:
+        print(f"[vault] WARNING: the vault's Robinhood token {'expired' if left <= 0 else 'expires'} "
+              f"{abs(left):.1f}h {'ago' if left <= 0 else 'from now'}; the agents' broker calls will fail. "
+              "Run cma_lab/sync_vault.py on the Mac.")
+
+
 def run_once() -> dict:
     debate_id = "deb_" + uuid.uuid4().hex[:10]
     env_id = get_or_create_environment()
     vault_id = get_or_create_vault()
     ensure_robinhood_credential(vault_id)
+    _warn_if_vault_token_stale()
 
     bull_id = deploy_bull()
     bear_id = deploy_bear()

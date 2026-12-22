@@ -7,7 +7,7 @@ Uses FinBert for accurate financial sentiment classification
 import json
 from pathlib import Path
 from datetime import datetime, timedelta
-import yfinance as yf
+from utils.market_history import get_daily_history
 
 import config
 
@@ -252,7 +252,7 @@ class EventDrivenEngine:
         """
         try:
             # Get 20 days of data to establish baselines
-            data = yf.download(symbol, period='20d', progress=False)
+            data = get_daily_history(symbol, days=40, min_bars=2).tail(21)
             
             if data.empty or len(data) < 2:
                 return {

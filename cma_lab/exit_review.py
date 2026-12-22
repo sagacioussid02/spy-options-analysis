@@ -39,8 +39,13 @@ SYSTEM = (
 
 def _indicators(symbol: str) -> dict:
     """Daily-close context: last price, 9/21-day EMA, RSI14, 5d/20d change."""
-    import yfinance as yf
-    closes = yf.Ticker(symbol).history(period="3mo", interval="1d")["Close"].dropna()
+    import sys
+    from pathlib import Path
+    engine = str(Path(__file__).resolve().parents[1] / "spy_decision_engine")
+    if engine not in sys.path:
+        sys.path.insert(0, engine)
+    from utils.market_history import get_daily_history
+    closes = get_daily_history(symbol)["Close"].dropna()
     if len(closes) < 22:
         return {}
     delta = closes.diff()

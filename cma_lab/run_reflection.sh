@@ -17,6 +17,9 @@ fi
   # No check-stale here: trading runs in the cloud desk-briefing task now, not
   # in the Mac basket, so the Mac's run_health would always look stale.
   echo "===== reflection @ $(date '+%Y-%m-%d %H:%M:%S %Z') ====="
+  # The cloud sandbox cannot write vault credentials, so the Mac pushes the
+  # token the cloud run refreshed this morning. Never blocks reflection.
+  "$PYTHON" cma_lab/sync_vault.py || echo "[vault] sync failed; see above"
   "$PYTHON" cma_lab/reflect.py --if-needed
   echo
 } >> "$LOG" 2>&1

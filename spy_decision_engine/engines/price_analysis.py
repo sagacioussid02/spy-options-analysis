@@ -10,8 +10,8 @@ from typing import Dict, Tuple
 
 from context.market_context import MarketContext
 from utils.data_fetcher import get_historical_spy_data
+from utils.market_history import get_daily_history
 import config
-import yfinance as yf
 
 
 class PriceAnalysisEngine:
@@ -68,35 +68,19 @@ class PriceAnalysisEngine:
         self._write_report(output)
     
     def _get_daily_data(self, ticker: str = "SPY") -> Dict:
-        """Fetch current daily OHLCV data for the ticker."""
-        try:
-            stock = yf.Ticker(ticker)
-            # Get today's data
-            hist = stock.history(period="1d")
-            
-            if not hist.empty:
-                latest = hist.iloc[-1]
-                return {
-                    "open": round(float(latest["Open"]), 2),
-                    "high": round(float(latest["High"]), 2),
-                    "low": round(float(latest["Low"]), 2),
-                    "close": round(float(latest["Close"]), 2),
-                    "volume": int(latest["Volume"]),
-                    "day_range": round(float(latest["High"]) - float(latest["Low"]), 2),
-                }
-        except Exception as e:
-            pass
-        
-        # Return mock if unavailable
+        """Latest daily OHLCV bar for the ticker. Raises MarketDataUnavailable
+        when no source answers: the old fallback returned hard-coded SPY-level
+        prices for whatever ticker was being analysed."""
+        latest = get_daily_history(ticker).iloc[-1]
         return {
-            "open": 689.50,
-            "high": 693.20,
-            "low": 687.10,
-            "close": 691.81,
-            "volume": 45_000_000,
-            "day_range": 6.10,
+            "open": round(float(latest["Open"]), 2),
+            "high": round(float(latest["High"]), 2),
+            "low": round(float(latest["Low"]), 2),
+            "close": round(float(latest["Close"]), 2),
+            "volume": int(latest["Volume"]),
+            "day_range": round(float(latest["High"]) - float(latest["Low"]), 2),
         }
-    
+
     def _calculate_levels(self, spy_data: Dict) -> Tuple[float, float]:
         """Calculate support and resistance levels based on daily range."""
         high = spy_data.get("high", 0)

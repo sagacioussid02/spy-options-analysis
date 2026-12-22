@@ -241,13 +241,67 @@ def _refresh_robinhood_token_locked() -> Optional[str]:
         exp = datetime.now(timezone.utc) + timedelta(seconds=int(tok["expires_in"]))
         _save_secret("ROBINHOOD_TOKEN_EXPIRES_AT", exp.isoformat())
     print("[refresh] Robinhood token refreshed")
-    # Refresh tokens rotate (single use): the vault holds its own copy, and a
-    # refresh here invalidates it. Push the new pair so there is one lineage.
+    # The vault holds an access token only (see ensure_robinhood_credential), so
+    # push the new one. The cloud sandbox is not allowed to write vault
+    # credentials (403 "not allowed from this sandbox"); there the Mac's
+    # sync_vault.py, run daily by the reflection job, keeps the vault current.
     try:
         ensure_robinhood_credential(get_or_create_vault(), force=True)
     except BaseException as e:  # noqa: BLE001 — SystemExit too; never break the caller
-        print(f"[refresh] vault sync failed: {e}")
+        print(f"[refresh] vault sync {'skipped' if is_sandbox_denied(e) else 'failed'}: "
+              f"{describe_vault_error(e)}")
     return access
+
+
+def is_sandbox_denied(exc) -> bool:
+    """The vault API refuses credential writes made from inside a cloud sandbox."""
+    return "not allowed from this sandbox" in str(exc)
+
+
+def describe_vault_error(exc) -> str:
+    if is_sandbox_denied(exc):
+        return ("cloud sandbox cannot write vault credentials (403); the Mac's "
+                "sync_vault.py keeps the vault token current")
+    return str(exc)
+
+
+def recreate_robinhood_credential(vault_id: str) -> None:
+    """Replace the vault's Robinhood credential with one that has no refresh
+    config. An update cannot remove the immutable refresh block, so the only way
+    to clear it is delete + create. The new credential holds the host's current
+    access token; the create is retried once because, between the two calls, the
+    committee's agents have no Robinhood access."""
+    c = client().beta.vaults.credentials
+    for cred in list(c.list(vault_id)):
+        if getattr(getattr(cred, "auth", None), "mcp_server_url", None) == ROBINHOOD_MCP_URL:
+            c.delete(cred.id, vault_id=vault_id)
+            print(f"[vault] deleted credential {cred.id}")
+    state = load_state()
+    state.pop("robinhood_credential_id", None)
+    save_state(state)
+    try:
+        ensure_robinhood_credential(vault_id)
+    except BaseException as e:  # noqa: BLE001
+        print(f"[vault] create failed ({describe_vault_error(e)}); retrying once")
+        ensure_robinhood_credential(vault_id)
+
+
+def vault_token_status() -> Optional[dict]:
+    """Read-only view of the Robinhood credential in the vault: when its access
+    token expires and whether it (wrongly) carries a refresh config. None when
+    it cannot be read. Never raises."""
+    try:
+        vid = load_state().get("vault_id")
+        if not vid:
+            return None
+        for cred in client().beta.vaults.credentials.list(vid):
+            auth = getattr(cred, "auth", None)
+            if getattr(auth, "mcp_server_url", None) == ROBINHOOD_MCP_URL:
+                return {"expires_at": getattr(auth, "expires_at", None),
+                        "has_refresh": bool(getattr(auth, "refresh", None))}
+    except BaseException as e:  # noqa: BLE001
+        print(f"[vault] status unreadable: {describe_vault_error(e)}")
+    return None
 
 
 def client() -> anthropic.Anthropic:

@@ -44,10 +44,11 @@ except ImportError:
     logger.warning("requests not installed. Install with: pip install requests")
 
 
-class MarketDataUnavailable(RuntimeError):
-    """Real market data could not be fetched. Callers must fail the run rather
-    than score anything: the old mock fallbacks produced fake, bullish-looking
-    signals that the committee treated as real."""
+# Real market data could not be fetched: callers must fail the run rather than
+# score anything (the old mock fallbacks produced fake, bullish-looking signals
+# that the committee treated as real). Defined in market_history so both modules
+# raise the same type.
+from utils.market_history import MarketDataUnavailable, get_daily_history, get_vix_value  # noqa: E402
 
 
 def get_market_data() -> Dict:
@@ -219,47 +220,20 @@ def _fetch_newsapi_headlines(api_key: str) -> List[str]:
 
 def get_historical_spy_data(ticker: str = "SPY") -> Tuple[List[float], List[float], List[float]]:
     """
-    Get historical price and volume data using yfinance.
-    Returns (prices, volumes, timestamps) for the last 50 periods.
-    Falls back to mock data if yfinance unavailable.
-    
+    Daily prices and volumes for the last 50 sessions.
+    Returns (prices, volumes, timestamps). Sources: Robinhood first, Yahoo as
+    the fallback (see utils.market_history). Raises MarketDataUnavailable if
+    none works; never returns invented data.
+
     Args:
         ticker: Stock ticker to fetch data for (default: SPY)
     """
-    if not YFINANCE_AVAILABLE:
-        raise MarketDataUnavailable("yfinance is not installed; refusing to use mock price history")
-    
-    try:
-        # Fetch last 3 months of daily data
-        hist = yf.Ticker(ticker).history(period="3mo")
-    except Exception as e:
-        raise MarketDataUnavailable(f"error fetching {ticker} price history: {e}") from e
-
-    if hist.empty:
-        raise MarketDataUnavailable(f"no {ticker} price history returned from yfinance")
-
-    # Get last 50 bars
+    hist = get_daily_history(ticker)
     prices = hist["Close"].tolist()[-50:]
     volumes = hist["Volume"].tolist()[-50:]
-
-    if len(prices) < 15:
-        raise MarketDataUnavailable(
-            f"insufficient {ticker} price history: got {len(prices)} periods, need at least 15")
-
     return prices, volumes, list(range(len(prices)))
 
 
 def get_vix() -> float:
-    """Get the latest VIX close from yfinance. Raises MarketDataUnavailable
-    rather than inventing a value."""
-    if not YFINANCE_AVAILABLE:
-        raise MarketDataUnavailable("yfinance is not installed; refusing to use a mock VIX")
-    try:
-        data = yf.Ticker("^VIX").history(period="1d")
-    except Exception as e:
-        raise MarketDataUnavailable(f"error fetching VIX: {e}") from e
-    if data.empty:
-        raise MarketDataUnavailable("no VIX data returned from yfinance")
-    return float(data["Close"].iloc[-1])
-
-
+    """Latest VIX level. Raises MarketDataUnavailable rather than inventing one."""
+    return get_vix_value()
