@@ -72,6 +72,54 @@ def _should_close(entry: dict, quote: float, today: date) -> str | None:
     return None
 
 
+def _existing_close_order(entry: dict) -> Optional[dict]:
+    """A sell for this position that the broker already knows about, if any.
+
+    The journal can lag the broker (a close that filled but whose response we
+    never parsed, or a buy that was journaled as unconfirmed). Placing a second
+    close then fails with 409 "Reference ID must be unique" forever. So before
+    placing one, look for the order we already sent: by the stored order id, then
+    by symbol + side + quantity among orders placed since the entry was created."""
+    oid = entry.get("closing_order_id")
+    if oid:
+        found = _fetch_order(str(oid))
+        if found is not None:
+            return found
+    try:
+        raw = mcp_call_tool("get_equity_orders", {"account_number": ACCOUNT, "symbol": entry["symbol"]})
+    except Exception as ex:  # noqa: BLE001
+        print(f"  [sweep] {entry['id']}: could not list {entry['symbol']} orders: {ex}")
+        return None
+    want = float(entry.get("filled_qty") or entry.get("quantity") or 0)
+    since = str(entry.get("created_at") or "")
+    candidates = []
+    for o in order_state.records(raw):
+        if str(o.get("side", "")).lower() != "sell" or str(o.get("symbol", "")).upper() != entry["symbol"].upper():
+            continue
+        if want and abs(float(o.get("quantity") or 0) - want) > 1e-6:
+            continue
+        if since and str(o.get("created_at") or "") < since:
+            continue
+        candidates.append(o)
+    # Prefer a fill; otherwise something still pending. Rejected sells don't count.
+    for kinds in (("filled",), ("submitted", "partially_filled")):
+        for o in sorted(candidates, key=lambda o: str(o.get("created_at"))):
+            if order_state.classify(o) in kinds:
+                return o
+    return None
+
+
+def _adopt_close_order(entry: dict, order: dict) -> Optional[float]:
+    """Record an existing close order on the entry. Returns the fill price if it filled."""
+    kind = order_state.classify(order)
+    J._update(entry["id"], closing_order_id=str(order["id"]), closing_order_state=str(order["state"]))
+    if kind == "filled":
+        return order_state.average_price(order) or _quote(entry["symbol"])
+    J._update(entry["id"], status="closing")
+    print(f"  [sweep] {entry['id']}: found existing close order {order['state']} — marked closing, will reconcile")
+    return None
+
+
 def _close_live_position(entry: dict) -> Optional[float]:
     """Places the REAL closing sell order for a mode="live" position that
     hit its stop/target/time_stop. Returns the actual fill price, or None
@@ -82,6 +130,10 @@ def _close_live_position(entry: dict) -> Optional[float]:
     if not ACCOUNT:
         print(f"  [sweep] {entry['id']}: no ROBINHOOD_ACCOUNT_NUMBER, cannot close live position")
         return None
+    prior = _existing_close_order(entry)
+    if prior is not None:
+        print(f"  [sweep] {entry['id']}: broker already has a close order ({prior['state']}); not placing another")
+        return _adopt_close_order(entry, prior)
     decision = evaluate_close(entry["symbol"], entry["filled_qty"], load_risk_config())
     print(f"  [sweep] [close-gate] {decision}")
     if not decision.allowed:
@@ -107,6 +159,10 @@ def _close_live_position(entry: dict) -> Optional[float]:
     print(f"  [sweep] [close-order] {raw[:400]}")
     ref = args["ref_id"]
     order = order_state.match_record(raw, ref_id=ref) or order_state.match_record(raw)
+    if order is None and "must be unique" in str(raw):
+        prior = _existing_close_order(entry)
+        if prior is not None:
+            return _adopt_close_order(entry, prior)
     if order is None:
         J._update(entry["id"], status="closing", closing_order_ref_id=ref)
         print(f"  [sweep] {entry['id']}: close response unparseable — marked closing, will reconcile")
