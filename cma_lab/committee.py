@@ -885,8 +885,11 @@ def make_h_pass(debate_id: str, bull_case: dict, engine_snapshot: Optional[dict]
                     snap = json.loads(engine_snapshot)
                 except (json.JSONDecodeError, ValueError):
                     snap = {}
-            quote = ((snap.get("entry_strategy") or {}).get("current_entry")
-                     or (snap.get("market_conditions") or {}).get("spy_price"))
+            # spy_price is SPY's price: only valid as the entry for SPY itself.
+            # (It once became a $692 "AAPL" entry and a -$348/share phantom regret.)
+            quote = (snap.get("entry_strategy") or {}).get("current_entry")
+            if quote is None and symbol.upper() == "SPY":
+                quote = (snap.get("market_conditions") or {}).get("spy_price")
             if quote is None:
                 ShadowStore()
                 return (f"Passed. Reason: {reason} (no shadow recorded — no live quote "

@@ -22,6 +22,9 @@ from store import store
 SHADOW_PATH = Path(__file__).parent / "shadow.json"  # legacy file location
 
 
+PLAUSIBLE_RATIO = (0.6, 1.6)   # same bounds as integrity.EXIT_RATIO_BOUNDS
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -87,6 +90,15 @@ class ShadowStore:
         entries = self._load()
         for e in entries:
             if e["id"] == entry_id:
+                ratio = exit_price / e["entry_price"] if e["entry_price"] else 0
+                if not (PLAUSIBLE_RATIO[0] <= ratio <= PLAUSIBLE_RATIO[1]):
+                    # A move this large between pass and resolution is a bad price
+                    # on one side, not a result. Don't let it into regret stats.
+                    e.update(status="voided", exit_price=exit_price, pnl=None, resolved_at=_now(),
+                             void_reason=f"implausible price ratio {ratio:.2f} "
+                                         f"(entry {e['entry_price']}, exit {exit_price})")
+                    self._save(entries)
+                    return e
                 pnl = (exit_price - e["entry_price"]) if e["side"] == "buy" \
                     else (e["entry_price"] - exit_price)
                 e.update(status="resolved", exit_price=exit_price, pnl=pnl,

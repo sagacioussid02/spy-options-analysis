@@ -32,7 +32,8 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "backtest"))
 sys.path.insert(0, str(HERE.parent / "spy_decision_engine"))
 
-from strategies import Bar, Signal, StrategyContext, trend_follow  # noqa: E402
+from strategies import Bar, Signal, StrategyContext, _atr  # noqa: E402
+from utils.indicators import calculate_ema, calculate_rsi, calculate_vwap  # noqa: E402
 
 STRATEGY_DIR = HERE / "agent_strategies"
 _COLLECTION = "strategy_lab"
@@ -42,6 +43,28 @@ PROMOTE_MARGIN = 0.05      # win-rate edge over the baseline gate
 DEMOTE_WINDOW = 10         # promoted strategies are re-checked on their last N trades
 MAX_OPEN_PER_TICKER = 1
 HISTORY_DAYS = 200
+
+
+def live_gate(ctx: StrategyContext) -> Optional[Signal]:
+    """The live momentum gate, computed exactly as spy_momentum.py does: the last 50
+    daily closes, EMA fast/slow and RSI band from tunables, and VWAP over ALL 50
+    bars (not a 20-day VWAP). Promotion compares agent strategies against this,
+    so it must agree with the gate that actually decides trades. Entry/exit
+    levels use the same 1.5x/1.0x ATR as the backtest library."""
+    import config  # noqa: PLC0415  (spy_decision_engine/config.py, reads tunables)
+    bars = ctx.bars[-50:]
+    if len(bars) < 30:
+        return None
+    closes, volumes = [b.close for b in bars], [b.volume for b in bars]
+    fast, slow = calculate_ema(closes, config.EMA_9_PERIOD), calculate_ema(closes, config.EMA_21_PERIOD)
+    if not fast or not slow:
+        return None
+    rsi, vwap, atr = calculate_rsi(closes, config.RSI_PERIOD), calculate_vwap(closes, volumes), _atr(ctx.bars)
+    price = closes[-1]
+    if atr and fast[-1] > slow[-1] and price > vwap and config.RSI_BULLISH_MIN <= rsi <= config.RSI_BULLISH_MAX:
+        return Signal(side="buy", target=price + 1.5 * atr, stop=price - 1.0 * atr, time_stop_days=10,
+                      conviction=0.55, rationale=f"live gate: EMA cross, price>{vwap:.2f}, RSI={rsi:.1f}")
+    return None
 
 
 # ---------------------------------------------------------------- bars / load
@@ -129,7 +152,7 @@ def record_signals(state: dict, strategies: dict, bars_by_ticker: dict[str, list
         if len(bars) < 40:
             continue
         price = bars[-1].close
-        for name, fn in {**strategies, "_baseline": trend_follow}.items():
+        for name, fn in {**strategies, "_baseline": live_gate}.items():
             entry = _entry(state, name)
             if sum(1 for o in entry["open"] if o["ticker"] == ticker) >= MAX_OPEN_PER_TICKER:
                 continue
